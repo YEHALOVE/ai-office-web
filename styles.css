@@ -938,6 +938,8 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 .foot-btn.follow:hover { background: var(--orange-soft); border-color: var(--orange); }
 .foot-btn.execute { border: 1px solid #b7e2c8; background: #f1fbf5; color: #1c7a45; }
 .foot-btn.execute:hover { background: #e2f7eb; border-color: #2e9e5b; }
+.foot-btn.notion { border: 1px solid #cfd4dc; background: #f7f8fa; color: #2f3437; }
+.foot-btn.notion:hover { background: #eceef2; border-color: #9aa3af; }
 
 /* 🏆 1등 안 */
 .thread-winner {

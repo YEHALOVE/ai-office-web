@@ -290,6 +290,21 @@
       </div>
     </div>
 
+    <div id="notion-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="notion-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <strong id="notion-title">📝 노션에 저장</strong>
+          <button class="modal-close" id="notion-close" type="button" aria-label="닫기">×</button>
+        </div>
+        <p class="modal-help">이 대화의 질문과 AI 답변을 요약해 노션 저장 큐에 넣습니다. 등록하면 5분 안에 피클이 노션에 저장해요.</p>
+        <div class="modal-quote" id="notion-quote"></div>
+        <div class="modal-foot">
+          <button class="modal-ghost" id="notion-cancel" type="button">취소</button>
+          <button class="modal-primary" id="notion-send" type="button">📝 저장 큐에 등록</button>
+        </div>
+      </div>
+    </div>
+
     <div id="toast" class="toast hidden" role="status"></div>
   </main>
 

@@ -103,6 +103,8 @@
     followUp: null,
     // 🚀 실행 맡기기 확인 모달 대상 스레드
     executeThread: null,
+    // 📝 노션에 저장 확인 모달 대상 스레드
+    notionThread: null,
     // 화면에서 고른 첨부 이미지
     attachment: null,
     // 입력창 접힘 상태 — sessionStorage 에 취향을 기억한다(처음에는 펼침)
@@ -1839,6 +1841,100 @@
       });
   }
 
+  // ------------------------------------------------------ 📝 노션에 저장
+  // 서버(relay)는 그대로 두고, 기존 /api/muse-chat/ask 로 피클 큐에 넣기만 한다.
+  var NOTION_BODY_MAX = 2500;
+
+  /** 스레드 유형 — 단건 / 토론 / 비교 */
+  function notionType(thread) {
+    if (thread.kind === 'meeting') return '토론';
+    if (thread.kind === 'group') {
+      return thread.first && thread.first.group_kind === 'compare' ? '비교' : '토론';
+    }
+    return '단건';
+  }
+
+  /** 여러 줄을 살리면서 길이만 줄인다(노션 본문용 — 줄바꿈·목록은 그대로) */
+  function notionClip(text, limit) {
+    var body = String(text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    return body.length > limit ? body.slice(0, limit - 1).trim() + '…' : body;
+  }
+
+  /** 질문 + AI 답변/결론을 노션 저장용으로 요약한다(최대 2500자). */
+  function notionSummary(thread) {
+    var first = thread.first || {};
+    var question = stripCompareHeader(first.topic || first.message || '');
+    var parts = [];
+    if (question) parts.push('질문: ' + oneLine(question, 400));
+    thread.items.forEach(function (item) {
+      if (!item || !item.reply) return;
+      parts.push(speakerName(item.source) + ': ' + notionClip(item.reply, 900));
+    });
+    var body = parts.join('\n\n').trim();
+    return body.length > NOTION_BODY_MAX ? body.slice(0, NOTION_BODY_MAX - 1).trim() + '…' : body;
+  }
+
+  function notionMessage(thread) {
+    var info = threadSummary(thread);
+    var topic = oneLine(info.topic || '(주제 없음)', 200);
+    return '[노션 저장 요청]\n주제: ' + topic + '\n유형: ' + notionType(thread) +
+      '\n\n' + notionSummary(thread);
+  }
+
+  function openNotion(thread) {
+    var info = threadSummary(thread);
+    if (!info.summary) { toast('노션에 저장할 답변이 아직 없어요'); return; }
+    state.notionThread = thread;
+    if (el.notionQuote) {
+      el.notionQuote.textContent = '주제: ' + oneLine(info.topic || '(주제 없음)', 120) +
+        '\n유형: ' + notionType(thread) +
+        '\n\n' + notionClip(notionSummary(thread), 360);
+    }
+    if (el.notionModal) el.notionModal.classList.remove('hidden');
+    setTimeout(function () {
+      try { if (el.notionSend) el.notionSend.focus(); } catch (err) { /* ignore */ }
+    }, 60);
+  }
+
+  function closeNotion() {
+    state.notionThread = null;
+    if (el.notionModal) el.notionModal.classList.add('hidden');
+  }
+
+  function submitNotion() {
+    var thread = state.notionThread;
+    if (!thread) { closeNotion(); return; }
+    var info = threadSummary(thread);
+    if (!info.summary) { closeNotion(); toast('노션에 저장할 답변이 아직 없어요'); return; }
+    if (state.busy.notion) return;
+    var message = notionMessage(thread);
+    state.busy.notion = true;
+    if (el.notionSend) { el.notionSend.disabled = true; el.notionSend.textContent = '등록 중…'; }
+    api('/api/muse-chat/ask', {
+      method: 'POST',
+      body: { message: message, mode: 'execute', participants: ['pickle'] }
+    })
+      .then(function () {
+        closeNotion();
+        toast('노션 저장 큐에 등록했어요! 5분 안에 피클이 노션에 저장합니다', {
+          label: '📋 요청 복사',
+          onClick: function () {
+            copyText(message).then(function () { toast('노션 저장 요청을 복사했어요'); })
+              .catch(function () { toast('복사하지 못했어요'); });
+          }
+        });
+        state.forceBottom = true;
+        return sync(true, true);
+      })
+      .catch(function (err) {
+        if (err.code !== 'unauthorized') toast('노션 저장을 등록하지 못했어요: ' + err.message);
+      })
+      .then(function () {
+        state.busy.notion = false;
+        if (el.notionSend) { el.notionSend.disabled = false; el.notionSend.textContent = '📝 저장 큐에 등록'; }
+      });
+  }
+
   // ------------------------------------------------------ ⭐ 중요 표시(로컬)
   function readStars() {
     try {
@@ -2490,7 +2586,7 @@
     return bar;
   }
 
-  /** 카드 하단 — 💬 이어서 묻기 · 🚀 피클에게 실행 맡기기 (답변이 끝난 스레드만) */
+  /** 카드 하단 — 💬 이어서 묻기 · 🚀 피클에게 실행 맡기기 · 📝 노션에 저장 (답변이 끝난 스레드만) */
   function threadFooter(thread) {
     var foot = node('div', 'thread-foot');
     var pending = thread.items.some(function (item) { return item && item.status === 'pending'; });
@@ -2510,6 +2606,12 @@
     exec.title = '이 대화의 결론을 피클 실행 큐에 등록합니다(5분 안에 확인)';
     exec.addEventListener('click', function () { openExecute(thread); });
     foot.appendChild(exec);
+
+    var notion = node('button', 'foot-btn notion', '📝 노션에 저장');
+    notion.type = 'button';
+    notion.title = '이 대화의 질문·답변을 요약해 노션 저장 큐에 등록합니다(5분 안에 피클이 저장)';
+    notion.addEventListener('click', function () { openNotion(thread); });
+    foot.appendChild(notion);
     return foot;
   }
 
@@ -3373,6 +3475,11 @@
     el.executeSend = $('execute-send');
     el.executeClose = $('execute-close');
     el.executeCancel = $('execute-cancel');
+    el.notionModal = $('notion-modal');
+    el.notionQuote = $('notion-quote');
+    el.notionSend = $('notion-send');
+    el.notionClose = $('notion-close');
+    el.notionCancel = $('notion-cancel');
     // 보기 도구 · 삭제 내역 · 보관함 · 백업
     el.viewModes = $('view-modes');
     el.starFilter = $('star-filter');
@@ -3570,6 +3677,15 @@
         if (event.target === el.executeModal) closeExecute();
       });
     }
+    // 📝 노션에 저장 모달
+    if (el.notionSend) el.notionSend.addEventListener('click', submitNotion);
+    if (el.notionClose) el.notionClose.addEventListener('click', closeNotion);
+    if (el.notionCancel) el.notionCancel.addEventListener('click', closeNotion);
+    if (el.notionModal) {
+      el.notionModal.addEventListener('click', function (event) {
+        if (event.target === el.notionModal) closeNotion();
+      });
+    }
 
     el.send.addEventListener('click', submit);
 
@@ -3592,6 +3708,9 @@
         if (state.trashOpen) closeTrash();
         if (state.executeThread || (el.executeModal && !el.executeModal.classList.contains('hidden'))) {
           closeExecute();
+        }
+        if (state.notionThread || (el.notionModal && !el.notionModal.classList.contains('hidden'))) {
+          closeNotion();
         }
       }
     });
