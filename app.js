@@ -14,6 +14,7 @@
   var SESSION_KEY = 'ai-office-session';
   var TURNS_KEY = 'ai-office-meeting-turns';
   var SETTINGS_KEY = 'ai-office-settings';
+  var COMPOSER_KEY = 'ai-office-composer';
   var TURN_CHOICES = [4, 6, 8, 20, 100];
   var TURN_MIN = 2;
   var TURN_MAX = 100;
@@ -59,6 +60,12 @@
     formats: ['text'],
     // 화면에서 고른 첨부 이미지
     attachment: null,
+    // 입력창 접힘 상태 — sessionStorage 에 취향을 기억한다(처음에는 펼침)
+    composerCollapsed: false,
+    // null=고른 적 없음 · true=접힘 · false=펼침
+    composerPref: null,
+    // 대화가 있는 첫 동기화에서 한 번만 자동으로 접는다
+    autoCollapsed: false,
     timer: null,
     sending: false,
     stopping: false,
@@ -163,6 +170,33 @@
 
   function formatNames(list) {
     return (list || []).map(function (name) { return FORMAT_NAMES[name] || name; }).join(' · ');
+  }
+
+  /** 카톡처럼 '오후 9:12' — 서버 시각(ISO)을 그대로 읽는다. */
+  function timeLabel(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var h = d.getHours();
+    var ampm = h < 12 ? '오전' : '오후';
+    var hour = h % 12;
+    if (hour === 0) hour = 12;
+    var m = d.getMinutes();
+    return ampm + ' ' + hour + ':' + (m < 10 ? '0' + m : m);
+  }
+
+  /** 말풍선 바깥 메타 — 시각 · 전송 상태 · 턴/모드 배지 */
+  function metaLine(item, isMe, badge) {
+    var meta = node('div', 'meta');
+    var time = timeLabel(isMe ? (item && item.created_at) : (item && (item.replied_at || item.created_at)));
+    if (isMe) {
+      var status = item && item.status === 'pending' ? '답변 대기'
+        : (item && item.status === 'stopped' ? '중단됨' : '전송됨');
+      meta.appendChild(node('span', 'meta-state', status));
+    }
+    if (time) meta.appendChild(node('span', 'meta-time', time));
+    if (badge) meta.appendChild(node('span', 'meta-badge', badge));
+    return meta.childNodes.length ? meta : null;
   }
 
   // ------------------------------------------------------- rich rendering
@@ -591,7 +625,7 @@
     el.login.classList.add('hidden');
     el.app.classList.remove('hidden');
     el.email.textContent = state.email;
-    if (el.input) el.input.focus({ preventScroll: true });
+    if (el.input && !state.composerCollapsed) el.input.focus({ preventScroll: true });
     sync(true, true);
     loadHealth();
     restartPolling();
@@ -683,6 +717,11 @@
         }
         markSynced();
         loadBubbleImages();
+        // 대화가 이미 있으면 처음 한 번은 입력창을 접어 준다(전에는 펼쳐진 채로 열렸다)
+        if (!state.autoCollapsed && state.composerPref === null && state.items.length) {
+          state.autoCollapsed = true;
+          setComposer(true, { persist: false });
+        }
         return true;
       })
       .catch(function (err) {
@@ -718,7 +757,9 @@
     return created;
   }
 
-  function bubbleRow(kind, text, chip, speaker, item, rich, formats) {
+  /** 말풍선 한 개 — 내 것은 오른쪽 노란 말풍선, AI 것은 왼쪽 흰 말풍선(아바타·이름 포함) */
+  function bubbleRow(kind, text, badge, speaker, item, rich, formats) {
+    var isMe = kind.indexOf('me') === 0;
     var row = node('div', 'row ' + kind);
     var bubble = node('div', 'bubble');
     if (item && item.has_image) bubble.appendChild(bubbleImage(item, 'user'));
@@ -731,17 +772,25 @@
         bubble.appendChild(document.createTextNode(text));
       }
     }
-    if (chip) bubble.appendChild(node('span', 'chip', chip));
-    if (kind.indexOf('me') !== 0) {
-      var name = speaker || '메타 뮤즈';
-      row.appendChild(node('div', 'avatar', name.charAt(0)));
-      var main = node('div', 'row-main');
-      main.appendChild(node('div', 'speaker', name));
-      main.appendChild(bubble);
-      row.appendChild(main);
-    } else {
-      row.appendChild(bubble);
+    var line = node('div', 'bubble-line');
+    line.appendChild(bubble);
+
+    if (isMe) {
+      // 카톡처럼 시각·상태는 말풍선 바깥 왼쪽에 둔다
+      var mine = metaLine(item, true, badge);
+      if (mine) row.appendChild(mine);
+      row.appendChild(line);
+      return row;
     }
+
+    var name = speaker || '메타 뮤즈';
+    row.appendChild(node('div', 'avatar', name.charAt(0)));
+    var main = node('div', 'row-main');
+    main.appendChild(node('div', 'speaker', name));
+    var theirs = metaLine(item, false, badge);
+    if (theirs) line.appendChild(theirs);
+    main.appendChild(line);
+    row.appendChild(main);
     return row;
   }
 
@@ -905,26 +954,31 @@
     return '';
   }
 
-  /** 같은 요청으로 묶인 여러 AI의 결과(각자 비교 · 함께 지시)를 한 카드 안에 나란히 보여 준다. */
+  /** 같은 요청으로 묶인 여러 AI의 결과(각자 비교 · 함께 지시)를 흰 말풍선 하나에 나란히 보여 준다. */
   function buildGroup(items) {
     var first = items[0] || {};
     var compare = first.group_kind === 'compare';
     var pendingCount = items.filter(function (it) { return it.status === 'pending'; }).length;
     var stoppedCount = items.filter(function (it) { return it.status === 'stopped'; }).length;
-    var block = node('div', 'group-block ' + (compare ? 'compare' : 'multi'));
+
+    var row = node('div', 'row agent group-row');
+    row.appendChild(node('div', 'avatar', compare ? '⚔️' : '🎯'));
+    var main = node('div', 'row-main');
+    main.appendChild(node('div', 'speaker',
+      (compare ? '각자 답변 비교' : 'AI에게 함께 질문') + ' · ' + items.length + '개 AI'));
+
+    var line = node('div', 'bubble-line');
+    var bubble = node('div', 'bubble rich group-bubble');
+
     var head = node('div', 'group-head');
-    var titleRow = node('div', 'group-title-row');
-    titleRow.appendChild(node('span', 'group-title', compare ? '⚔️ 각자 답변 비교' : '🎯 AI에게 함께 질문'));
-    titleRow.appendChild(node('span', 'group-count', items.length + '개 AI'));
-    if (pendingCount) titleRow.appendChild(stopButton(stopTargetFor(first), '⏹️ 중단'));
-    head.appendChild(titleRow);
     var topicRow = node('div', 'group-topic-row');
     topicRow.appendChild(node('span', 'group-topic', oneLine(stripCompareHeader(first.topic || first.message || ''), 60)));
     var stateChip = node('span', 'group-state-summary ' + (pendingCount ? 'wait' : (stoppedCount === items.length ? 'stopped' : 'done')),
       pendingCount ? pendingCount + '개 답변 대기' : (stoppedCount === items.length ? '중단됨' : '모두 완료'));
     topicRow.appendChild(stateChip);
+    if (pendingCount) topicRow.appendChild(stopButton(stopTargetFor(first), '⏹️ 중단'));
     head.appendChild(topicRow);
-    block.appendChild(head);
+    bubble.appendChild(head);
 
     var grid = node('div', 'group-grid');
     items.forEach(function (item) {
@@ -948,8 +1002,14 @@
       if (item.has_reply_image) card.appendChild(bubbleImage(item, 'reply'));
       grid.appendChild(card);
     });
-    block.appendChild(grid);
-    return block;
+    bubble.appendChild(grid);
+
+    line.appendChild(bubble);
+    var meta = metaLine(first, false, compare ? '⚔️ 비교' : '🎯 함께');
+    if (meta) line.appendChild(meta);
+    main.appendChild(line);
+    row.appendChild(main);
+    return row;
   }
 
   function stripCompareHeader(text) {
@@ -960,32 +1020,28 @@
       .trim();
   }
 
+  /** AI 말풍선 옆에 붙는 턴·정리 배지 */
+  function agentChip(item) {
+    if (!item || !isMeeting(item)) return '';
+    var turn = Number(item.turn_index) || 0;
+    var max = Number(item.max_turns) || 0;
+    if (item.source === 'pickle' && max && turn >= max) {
+      return item.mode === 'execute' ? '⚡ 실행 모드' : '🧾 정리';
+    }
+    return max ? '🤝 ' + turn + '/' + max : '🤝 토론';
+  }
+
   function buildItem(item) {
     var frag = document.createDocumentFragment();
     var meeting = isMeeting(item);
 
     if (item.origin === 'user') {
       frag.appendChild(bubbleRow('me', stripHeader(item.message), modeChipText(item), '', item));
-    } else if (meeting) {
-      frag.appendChild(badgeLine(
-        '🤝 다자 자동 토론 ' + turnsText(item) +
-        ' · ' + speakerName(item.source) +
-        (item.mode === 'execute' ? ' · ⚡ 실행까지' : ''),
-        'meeting'
-      ));
     }
 
     if (item.reply) {
-      var replyChip = '';
-      if (meeting && item.mode === 'execute' && item.source === 'pickle' &&
-          Number(item.turn_index) >= Number(item.max_turns)) {
-        replyChip = '⚡ 실행 모드';
-      } else if (meeting && item.source === 'pickle' &&
-          Number(item.turn_index) >= Number(item.max_turns)) {
-        replyChip = '🧾 정리';
-      }
       frag.appendChild(bubbleRow(
-        'agent ' + agentClass(item.source), item.reply, replyChip,
+        'agent ' + agentClass(item.source), item.reply, agentChip(item),
         speakerName(item.source), item, true, item.output_formats
       ));
     }
@@ -1097,6 +1153,73 @@
     renderLiveBar();
     updateCompose();
     loadBubbleImages();
+  }
+
+  // ---------------------------------------------------- 입력창 접기 · 펼치기
+  /** 저장된 취향 — null 이면 고른 적 없음 */
+  function readComposerPref() {
+    try {
+      var raw = sessionStorage.getItem(COMPOSER_KEY);
+      if (raw === 'collapsed') return true;
+      if (raw === 'open') return false;
+    } catch (err) { /* 개인정보 보호 모드 */ }
+    return null;
+  }
+
+  function writeComposerPref(collapsed) {
+    state.composerPref = collapsed;
+    try { sessionStorage.setItem(COMPOSER_KEY, collapsed ? 'collapsed' : 'open'); } catch (err) { /* ignore */ }
+  }
+
+  /** 접힌 바·입력창 위에 보이는 지금 설정 한 줄 */
+  function composerSummaryText() {
+    if (state.mode === 'meeting') {
+      return '🤝 다자 자동 토론 · ' + state.meetingTurns + '턴' +
+        (state.meetingMode === 'execute' ? ' · ⚡ 실행까지' : '');
+    }
+    if (state.mode === 'compare') {
+      return '⚔️ 각자 답변 비교 · ' + state.compareTargets.length + '개 AI';
+    }
+    return '💬 AI에게 질문 · ' + pickNames(state.askTargets);
+  }
+
+  function updateComposeSummary() {
+    var text = composerSummaryText();
+    if (el.composeSummary) el.composeSummary.textContent = text;
+    if (el.composeHeadSummary) el.composeHeadSummary.textContent = text;
+  }
+
+  /** 입력 영역을 접거나 편다. 접힌 바만 남으면 피드가 화면 거의 전체를 쓴다. */
+  function setComposer(collapsed, options) {
+    if (!el.composeWrap) return;
+    var opts = options || {};
+    var next = Boolean(collapsed);
+    var changed = state.composerCollapsed !== next;
+    state.composerCollapsed = next;
+    el.composeWrap.classList.toggle('collapsed', next);
+    if (el.composeTab) {
+      el.composeTab.setAttribute('aria-expanded', next ? 'false' : 'true');
+      el.composeTab.setAttribute('aria-label', next ? '입력창 펼치기' : '입력창 접기');
+    }
+    if (el.composeCollapse) el.composeCollapse.setAttribute('aria-expanded', next ? 'false' : 'true');
+    if (opts.persist !== false) writeComposerPref(next);
+    if (changed && !next && opts.focus && el.input) {
+      // 접힌 바를 누르면 바로 적을 수 있게 커서를 둔다
+      setTimeout(function () { try { el.input.focus(); } catch (err) { /* ignore */ } }, 80);
+    }
+    if (changed && !next) scrollFeedToEnd();
+    updateComposeSummary();
+  }
+
+  /** 피드가 바닥 근처일 때만 맨 아래로 — 접거나 펼칠 때 방금 본 대화를 놓치지 않게 */
+  function scrollFeedToEnd() {
+    if (!el.feed) return;
+    var atBottom = el.feed.scrollHeight - el.feed.scrollTop - el.feed.clientHeight < 90;
+    if (!atBottom) return;
+    el.feed.scrollTop = el.feed.scrollHeight;
+    setTimeout(function () {
+      if (el.feed) el.feed.scrollTop = el.feed.scrollHeight;
+    }, 300);
   }
 
   // ----------------------------------------------------------- compose UI
@@ -1323,6 +1446,7 @@
         el.hint.textContent = pickNames(state.askTargets) + '는 바로 답해요';
       }
     }
+    updateComposeSummary();
   }
 
   /** 턴 알약·직접 입력 이벤트 */
@@ -1516,6 +1640,7 @@
     api(request.url, { method: 'POST', body: request.body })
       .then(function (data) {
         el.input.value = '';
+        setComposer(true);  // 보낸 뒤에는 바로 대화를 넓게 본다(다시 펼치면 됨)
         if (attachment) {
           // 방금 보낸 이미지는 다시 받지 않고 바로 그린다
           var sent = (data && data.items) || (data && data.item ? [data.item] : []);
@@ -1575,9 +1700,16 @@
     el.lightbox = $('lightbox');
     el.lightboxImg = $('lightbox-img');
     el.lightboxClose = $('lightbox-close');
+    el.composeWrap = $('compose-wrap');
+    el.composeTab = $('compose-tab');
+    el.composeSummary = $('compose-summary');
+    el.composeHeadSummary = $('compose-head-summary');
+    el.composeCollapse = $('compose-collapse');
 
     state.meetingTurns = readTurns();
     readSettings();
+    state.composerPref = readComposerPref();
+    setComposer(state.composerPref === true, { persist: false });
 
     // 방식 3가지
     if (el.modeCards) {
@@ -1618,6 +1750,14 @@
     wireAttach();
 
     el.send.addEventListener('click', submit);
+
+    // 입력창 접기 · 펼치기
+    if (el.composeTab) {
+      el.composeTab.addEventListener('click', function () { setComposer(false, { focus: true }); });
+    }
+    if (el.composeCollapse) {
+      el.composeCollapse.addEventListener('click', function () { setComposer(true); });
+    }
 
     if (el.lightbox) {
       el.lightbox.addEventListener('click', function (event) {
