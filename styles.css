@@ -314,6 +314,7 @@ button:focus-visible, textarea:focus-visible, input:focus-visible {
 /* 📋 답변 복사 · 📌 고정 · 🎙️ 음성 */
 .speaker-row { display: flex; align-items: center; gap: 5px; margin: 0 0 3px 2px; }
 .speaker-row .speaker { margin: 0; }
+.speaker-row .copy-btn { margin-left: 3px; }
 .copy-btn {
   margin-left: auto; border: 1px solid rgba(255, 255, 255, .7); background: rgba(255, 255, 255, .55);
   color: #4a6076; border-radius: 999px; padding: 0 6px; font-size: 10.5px; line-height: 1.5;
