@@ -285,7 +285,7 @@ button:focus-visible, textarea:focus-visible, input:focus-visible {
   overflow-x: auto; scrollbar-width: none;
 }
 .pills::-webkit-scrollbar { display: none; }
-.pills.formats, .pills.ai-pick { flex-wrap: wrap; overflow: visible; }
+.pills.formats, .pills.ai-pick, .pills.turns { flex-wrap: wrap; overflow: visible; }
 .pill {
   flex: none;
   padding: 5px 12px; border-radius: 999px;
@@ -301,7 +301,7 @@ button:focus-visible, textarea:focus-visible, input:focus-visible {
 
 /* ② 대상 · 토론 설정 */
 .opt-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; min-width: 0; }
-.field-label { flex: none; font-size: 12px; font-weight: 700; color: var(--navy); min-width: 62px; }
+.field-label { flex: none; font-size: 12px; font-weight: 700; color: var(--navy); min-width: 58px; white-space: nowrap; }
 .turns-input {
   flex: none; width: 62px;
   padding: 4px 9px; border-radius: 999px;
