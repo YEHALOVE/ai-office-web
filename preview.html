@@ -9,6 +9,18 @@
 <body>
 <script>
 (function () {
+  // ?frame=390 : 실제 390x844 화면 안에 앱을 그대로 띄워 모바일 레이아웃을 본다
+  var params = new URLSearchParams(location.search);
+  if (params.get('frame') === '390') {
+    document.body.style.margin = '0';
+    document.body.style.background = '#64748b';
+    var frame = document.createElement('iframe');
+    frame.src = 'preview.html?inner=1&v=' + Date.now();
+    frame.style.cssText = 'width:390px;height:844px;border:0;display:block;margin:0 auto;background:#f5f6f8';
+    document.body.appendChild(frame);
+    document.title = '390px 미리보기';
+    return;
+  }
   window.__feedCalls = 0;
   window.AI_OFFICE_CONFIG = {
     RELAY_URL: 'https://preview.invalid',
