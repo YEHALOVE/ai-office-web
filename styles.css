@@ -208,31 +208,23 @@ html, body {
 .turns-input::placeholder { color: #9ca3af; font-weight: 500; }
 .turns-input:focus { outline: 2px solid #c7d2fe; border-color: #a5b4fc; border-style: solid; }
 
-/* 제미나이 포함 (3자 회의) 체크박스 */
-.gemini-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 9px;
+/* 자동 회의는 늘 3자 토론 — 체크박스 없이 안내 뱃지만 */
+.meeting-members {
+  display: block;
+  margin-top: 10px;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.4;
   color: #075985;
   background: #f0f9ff;
   border: 1px solid #bae6fd;
-  border-radius: 999px;
-  padding: 5px 12px 5px 9px;
-  cursor: pointer;
-  user-select: none;
-  max-width: 100%;
+  border-radius: 12px;
+  padding: 7px 11px;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
-.gemini-toggle input {
-  width: 15px;
-  height: 15px;
-  margin: 0;
-  accent-color: #0284c7;
-  flex: none;
-}
-.gemini-toggle span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 채팅방 도구줄 안에서는 자기 줄을 쓴다 */
+.room-tools .meeting-members { margin-top: 0; flex: 1 1 100%; }
 
 textarea {
   width: 100%;

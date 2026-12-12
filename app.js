@@ -13,7 +13,8 @@
   var TURN_CHOICES = [4, 6, 8, 20, 100];
   var TURN_MIN = 2;
   var TURN_MAX = 100;
-  var GEMINI_KEY = 'ai-office-include-gemini';
+  // 자동 회의는 늘 3자(제미나이 · 메타 뮤즈 · 피클)로 연다 — 화면에 체크박스가 없다.
+  var MEETING_MEMBERS = '3자 토론 (제미나이 · 메타 뮤즈 · 피클)';
   // 발화자 이름·말풍선 색 구분
   var SPEAKERS = { pickle: '피클 AI', gemini: '제미나이' };
   var AGENTS = { pickle: 'pickle', gemini: 'gemini' };
@@ -28,7 +29,6 @@
     officeTarget: 'pickle',
     roomMode: 'once',
     meetingTurns: 4,
-    includeGemini: false,
     compact: false,
     activeTab: 'office',
     timer: null,
@@ -276,10 +276,10 @@
     return created;
   }
 
-  function bubbleRow(kind, text, chip) {
+  function bubbleRow(kind, text, chip, speaker) {
     var row = node('div', 'row ' + kind);
     if (kind.indexOf('me') !== 0) {
-      row.appendChild(node('div', 'speaker', kind.indexOf('pickle') > -1 ? '피클 AI' : '메타 뮤즈'));
+      row.appendChild(node('div', 'speaker', speaker || '메타 뮤즈'));
     }
     var bubble = node('div', 'bubble', text);
     if (chip) bubble.appendChild(node('span', 'chip', chip));
@@ -317,7 +317,7 @@
     }
 
     if (item.reply) {
-      frag.appendChild(bubbleRow('agent ' + agentClass(item.source), item.reply, ''));
+      frag.appendChild(bubbleRow('agent ' + agentClass(item.source), item.reply, '', speakerName(item.source)));
     }
     return frag;
   }
@@ -326,9 +326,7 @@
     var box = node('div', 'feed-empty');
     if (which === 'room') {
       box.innerHTML = state.roomMode === 'meeting'
-        ? (state.includeGemini
-          ? '아직 회의가 없어요.<br>주제를 적으면 제미나이가 먼저 답하고, 그다음은 직전 발언자를 뺀 나머지가 무작위로 이어요.'
-          : '아직 회의가 없어요.<br>주제를 적으면 뮤즈가 먼저 답하고 피클이 이어받아요.')
+        ? '아직 회의가 없어요.<br>주제를 적으면 ' + MEETING_MEMBERS + '로 토론해요.<br>제미나이가 먼저 답하고, 그다음은 직전 발언자를 뺀 나머지가 무작위로 이어요.'
         : '아직 대화가 없어요.<br>피클 AI에게 한 가지만 물어보세요.';
     } else {
       box.innerHTML = '아직 지시가 없어요.<br>대상을 고르고 한 가지만 적어 주세요.';
@@ -386,15 +384,7 @@
 
   /** 회의 구성원·순서 안내 문구 */
   function meetingChain() {
-    return state.includeGemini ? '제미나이부터 · 직전 발언자 빼고 랜덤' : '뮤즈 → 피클';
-  }
-
-  function readIncludeGemini() {
-    try { return sessionStorage.getItem(GEMINI_KEY) === '1'; } catch (err) { return false; }
-  }
-
-  function writeIncludeGemini(on) {
-    try { sessionStorage.setItem(GEMINI_KEY, on ? '1' : '0'); } catch (err) { /* ignore */ }
+    return MEETING_MEMBERS;
   }
 
   function paintPills(container, activeValue) {
@@ -463,7 +453,7 @@
     paintTurns(el.officeTurns);
 
     if (officeMeeting) {
-      el.officeInput.placeholder = state.meetingTurns + '턴 회의 주제를 입력하세요 · 뮤즈가 먼저 답해요';
+      el.officeInput.placeholder = state.meetingTurns + '턴 3자 회의 주제를 입력하세요 · 제미나이가 먼저 답해요';
       el.officeHint.textContent = state.meetingTurns + '턴 회의 · ' + meetingChain();
     } else if (state.officeTarget === 'muse') {
       el.officeInput.placeholder = '메타 뮤즈에게 한 가지만 물어보세요';
@@ -483,16 +473,14 @@
     paintPills(el.roomMode, state.roomMode);
 
     el.roomInput.placeholder = roomMeeting
-      ? state.meetingTurns + '턴 회의 주제를 입력하세요 · 뮤즈가 먼저 답해요'
+      ? state.meetingTurns + '턴 3자 회의 주제를 입력하세요 · 제미나이가 먼저 답해요'
       : '피클 AI에게 한 가지만 물어보세요';
     el.roomHint.textContent = roomMeeting
       ? state.meetingTurns + '턴 회의 · ' + meetingChain() + ' (최대 100턴)'
       : '1회 질문 · 피클이 5분 안에 확인해요';
 
-    el.officeGeminiToggle.classList.toggle('hidden', !officeMeeting);
-    el.officeIncludeGemini.checked = state.includeGemini;
-    el.roomGeminiToggle.classList.toggle('hidden', !roomMeeting);
-    el.roomIncludeGemini.checked = state.includeGemini;
+    el.officeMembers.classList.toggle('hidden', !officeMeeting);
+    el.roomMembers.classList.toggle('hidden', !roomMeeting);
     el.btnTidy.classList.toggle('off', state.compact);
     el.btnUndo.classList.toggle('off', !state.compact);
   }
@@ -508,7 +496,8 @@
     var body = { message: message, target: target };
     if (target === 'meeting') {
       body.meeting_turns = state.meetingTurns;
-      body.include_gemini = Boolean(state.includeGemini);
+      // 화면에서 고를 것이 없다 — 자동 회의는 항상 3자 토론(제미나이 포함)
+      body.include_gemini = true;
     }
 
     api('/api/muse-chat/send-signal', { method: 'POST', body: body })
@@ -544,16 +533,14 @@
     el.tabRoom = $('tab-room');
     el.officeTargets = $('office-targets');
     el.officeTurns = $('office-turns');
-    el.officeGeminiToggle = $('office-gemini-toggle');
-    el.officeIncludeGemini = $('office-include-gemini');
+    el.officeMembers = $('office-members');
     el.officeInput = $('office-input');
     el.officeSend = $('office-send');
     el.officeHint = $('office-hint');
     el.officeFeed = $('office-feed');
     el.roomMode = $('room-mode');
     el.roomTurns = $('room-turns');
-    el.roomGeminiToggle = $('room-gemini-toggle');
-    el.roomIncludeGemini = $('room-include-gemini');
+    el.roomMembers = $('room-members');
     el.roomInput = $('room-input');
     el.roomSend = $('room-send');
     el.roomHint = $('room-hint');
@@ -562,7 +549,6 @@
     el.btnUndo = $('btn-undo');
 
     state.meetingTurns = readTurns();
-    state.includeGemini = readIncludeGemini();
 
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
       tab.addEventListener('click', function () { switchTab(tab.getAttribute('data-tab')); });
@@ -587,15 +573,7 @@
     wireTurns(el.officeTurns);
     wireTurns(el.roomTurns);
 
-    // 3자 회의(제미나이 포함) 체크박스 — 두 탭이 같은 값을 공유한다
-    [el.officeIncludeGemini, el.roomIncludeGemini].forEach(function (box) {
-      box.addEventListener('change', function () {
-        state.includeGemini = box.checked;
-        writeIncludeGemini(state.includeGemini);
-        updatePlaceholders();
-        render();
-      });
-    });
+    // 자동 회의는 언제나 3자 토론 — 체크박스 없이 안내 뱃지만 보여 준다
 
     el.officeSend.addEventListener('click', function () {
       sendMessage(el.officeInput.value, state.officeTarget, el.officeInput);
