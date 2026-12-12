@@ -69,9 +69,10 @@
             <button class="search-clear hidden" id="search-clear" type="button" aria-label="검색 지우기">×</button>
           </div>
           <span class="feed-count" id="feed-count"></span>
-          <button class="tool-btn icon" id="trash-btn" type="button" title="삭제 내역 · 되돌리기" aria-label="삭제 내역">🗂️</button>
+          <button class="tool-btn icon" id="trash-btn" type="button" title="삭제 내역 · 되돌리기" aria-label="삭제 내역">🗂️<span class="tool-count hidden" id="trash-count"></span></button>
           <button class="tool-btn icon" id="archive-btn" type="button" title="브라우저 보관함 보기" aria-label="브라우저 보관함" aria-pressed="false">🗄️</button>
           <button class="tool-btn icon" id="backup-btn" type="button" title="기록 내보내기" aria-label="기록 내보내기" aria-expanded="false">💾</button>
+          <button class="tool-btn icon notify" id="notify-btn" type="button" title="새 답변 알림 소리 끄기" aria-label="새 답변 알림" aria-pressed="true">🔔</button>
         </div>
         <div class="backup-menu hidden" id="backup-menu" role="menu" aria-label="기록 내보내기">
           <button type="button" data-export="md" role="menuitem">📄 마크다운(.md)</button>
@@ -234,6 +235,10 @@
                     <span class="attach-name" id="attach-name"></span>
                     <button class="attach-cancel" id="attach-cancel" type="button" aria-label="첨부 취소" title="첨부 취소">×</button>
                   </div>
+                  <button class="attach-btn mic-btn" id="mic-btn" type="button" aria-label="말해서 입력" aria-pressed="false" title="말한 내용을 입력창에 받아 적어요 (한국어)">
+                    <span class="mic-icon" id="mic-icon" aria-hidden="true">🎙️</span>
+                    <span id="mic-label">말하기</span>
+                  </button>
                   <input type="file" id="attach-file" class="attach-input" accept="image/*" hidden>
                   <span class="hint" id="hint">피클이 5분 안에 확인해요</span>
                 </div>
@@ -258,10 +263,10 @@
           <span class="drawer-summary" id="trash-summary"></span>
           <button class="drawer-close" id="trash-close" type="button" aria-label="닫기">×</button>
         </div>
-        <p class="drawer-help" id="trash-help">지운 기록은 서버에 잠시 보관돼 되돌릴 수 있어요. (무료 서버가 재배포되면 사라집니다)</p>
+        <p class="drawer-help" id="trash-help">지운 기록은 서버에 잠시 보관돼 되돌릴 수 있어요. 줄마다 <strong>✕ 삭제</strong>로 하나씩, 아래 <strong>전체 지우기</strong>로 한 번에 지울 수 있어요.</p>
         <div class="drawer-list" id="trash-list"></div>
         <div class="drawer-foot">
-          <button class="danger" id="trash-empty" type="button">전체 영구 삭제</button>
+          <button class="danger" id="trash-empty" type="button">🧹 전체 지우기</button>
           <button class="ghost" id="trash-done" type="button">닫기</button>
         </div>
       </div>

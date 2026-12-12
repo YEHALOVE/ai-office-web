@@ -20,6 +20,11 @@
   var STARS_KEY = 'ai-office-stars';
   var ARCHIVE_KEY = 'ai-office-archive-v1';
   var DELETES_KEY = 'ai-office-deletes-v1';
+  // 영구히 지운 삭제 내역 id — 서버에 아직 남아 있어도 다시 목록에 나타나지 않게 한다.
+  var PURGED_KEY = 'ai-office-trash-purged-v1';
+  // 📌 맨 위에 고정한 대화 · 🔔 새 답변 알림 음소거 — 브라우저에만 저장
+  var PINS_KEY = 'ai-office-pins-v1';
+  var NOTIFY_KEY = 'ai-office-notify-mute-v1';
   var VIEWS = ['all', 'day', 'week', 'month'];
   var VIEW_NAMES = { all: '전체', day: '일별', week: '주별', month: '월별' };
   // 서버와 같은 Asia/Seoul 기준으로 날짜를 묶는다(기기 시간대와 상관없이).
@@ -146,6 +151,20 @@
     localDeletes: [],
     trash: [],
     trashLoaded: false,
+    // 영구히 지운 삭제 내역 id (id → true) — 서버·브라우저 양쪽에서 가린다
+    purged: {},
+    // 📌 고정한 대화(threadKey → true) · 펌친 카드
+    pins: {},
+    pinOpen: {},
+    // 🔔 새 답변 알림
+    muteNotify: false,
+    doneIds: {},
+    notifyReady: false,
+    titleNew: false,
+    // 🎙️ 음성 입력
+    listening: false,
+    speechBase: '',
+    speechFinal: '',
     // 진행 중인 요청 표시(버튼 연타 방지)
     busy: {}
   };
@@ -781,6 +800,7 @@
     }
     sync(true, true);
     loadHealth();
+    loadTrash(true);
     restartPolling();
   }
 
@@ -864,6 +884,8 @@
         state.items = Array.isArray(data.items) ? data.items : [];
         // 받은 대화는 브라우저 보관함에도 쌓아 둔다(서버 재배포로 비어도 지난 기록 보존)
         mergeArchive(state.items);
+        // 3초 폴링에서 새로 완료된 답변을 찾아 진동·소리·탭 제목으로 알린다
+        noteFreshReplies(state.items);
         var key = feedKey();
         // 내용이 그대로면 다시 그리지 않는다(포커스·스크롤·첨부 미리보기가 튀지 않게)
         if (force || key !== state.renderKey) {
@@ -904,12 +926,163 @@
     }
   }
 
+  // ------------------------------------------- 🔔 새 답변 알림(진동·소리·탭 제목)
+  function baseTitle() {
+    return 'AI 비서실 · 피클 · 메타 뮤즈 · 제미나이 · Groq · Z.ai';
+  }
+
+  function readNotifyMute() {
+    try { return localStorage.getItem(NOTIFY_KEY) === '1'; } catch (err) { return false; }
+  }
+
+  function saveNotifyMute() {
+    try { localStorage.setItem(NOTIFY_KEY, state.muteNotify ? '1' : '0'); } catch (err) { /* ignore */ }
+  }
+
+  function paintNotify() {
+    if (!el.notifyBtn) return;
+    var on = !state.muteNotify;
+    el.notifyBtn.textContent = on ? '🔔' : '🔕';
+    el.notifyBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    el.notifyBtn.title = on ? '새 답변 알림 소리 켜짐 · 눌러서 끄기' : '새 답변 알림 소리 꺼짐 · 눌러서 켜기';
+    el.notifyBtn.classList.toggle('off', !on);
+  }
+
+  function toggleNotify() {
+    state.muteNotify = !state.muteNotify;
+    saveNotifyMute();
+    paintNotify();
+    toast(state.muteNotify ? '🔕 알림 소리를 꿈어요' : '🔔 알림 소리를 켰어요');
+  }
+
+  /** 새로 '완료'된 답변을 찾는다 — 회의·묶음이 아직 진행 중이면 그 턴은 조용히 넘긴다. */
+  function noteFreshReplies(items) {
+    var fresh = [];
+    var seen = {};
+    items.forEach(function (item) {
+      if (!item || !item.id) return;
+      seen[item.id] = true;
+      if (item.status === 'done' && item.reply) {
+        if (!state.doneIds[item.id] && state.notifyReady) fresh.push(item);
+        state.doneIds[item.id] = true;
+      }
+    });
+    // 피드에서 밀려난 항목은 기억에서 빼 둔다
+    Object.keys(state.doneIds).forEach(function (id) { if (!seen[id]) delete state.doneIds[id]; });
+    if (state.notifyReady && fresh.length) {
+      var pendingKeys = {};
+      items.forEach(function (item) {
+        if (item && item.status === 'pending') pendingKeys[threadKey(item)] = true;
+      });
+      fresh = fresh.filter(function (item) { return !pendingKeys[threadKey(item)]; });
+      if (fresh.length) notifyReplies(fresh);
+    }
+    state.notifyReady = true;
+  }
+
+  function notifyReplies(fresh) {
+    var first = fresh[0] || {};
+    var who = first.meeting_id ? '회의 완료' : (first.source ? speakerName(first.source) + ' 답변' : '새 답변');
+    // ① 진동
+    try { if (navigator.vibrate) navigator.vibrate(120); } catch (err) { /* ignore */ }
+    // ② 소리 (끔 수 있음)
+    playDing();
+    // ③ 화면 밖에 있으면 탭 제목으로도 알린다(돌아오면 원래 제목으로)
+    if (document.hidden) applyNewReplyTitle();
+    toast('🔔 ' + who + ' 도착' + (fresh.length > 1 ? ' · ' + fresh.length + '건' : ''));
+  }
+
+  function applyNewReplyTitle() {
+    document.title = '[새 답변] AI 비서실';
+    state.titleNew = true;
+  }
+
+  function clearNewReplyTitle() {
+    if (!state.titleNew) return;
+    document.title = baseTitle();
+    state.titleNew = false;
+  }
+
+  var audioCtx = null;
+  /** 부드러운 딩동 — 첫 소리는 사용자 제스처 뒤에만 울리므로 실패는 조용히 넘긴다. */
+  function playDing() {
+    if (state.muteNotify) return;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
+      var now = audioCtx.currentTime + 0.02;
+      [880, 1174.7].forEach(function (freq, index) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        var at = now + index * 0.15;
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.085, at + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.32);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(at);
+        osc.stop(at + 0.36);
+      });
+    } catch (err) { /* ignore */ }
+  }
+
   // ------------------------------------------------------------- render
   function node(tag, className, text) {
     var created = document.createElement(tag);
     if (className) created.className = className;
     if (text !== undefined && text !== null) created.textContent = text;
     return created;
+  }
+
+  /** 📋 답변 원문 복사 — https·localhost 가 아니어도 되도록 execCommand 로 한 번 더 시도한다. */
+  function copyText(text) {
+    var value = String(text || '');
+    if (!value) return Promise.reject(new Error('empty'));
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(value).catch(function () { return legacyCopy(value); });
+    }
+    return legacyCopy(value);
+  }
+
+  function legacyCopy(value) {
+    return new Promise(function (resolve, reject) {
+      var area = document.createElement('textarea');
+      area.value = value;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.top = '-1000px';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      var ok = false;
+      try {
+        area.select();
+        area.setSelectionRange(0, value.length);
+        ok = document.execCommand('copy');
+      } catch (err) { ok = false; }
+      document.body.removeChild(area);
+      if (ok) resolve();
+      else reject(new Error('copy failed'));
+    });
+  }
+
+  /** 📋 복사 버튼 — 답변 말풑선·카드 머리에 붙는다. */
+  function copyButton(text) {
+    var btn = node('button', 'copy-btn', '📋');
+    btn.type = 'button';
+    btn.title = '이 답변 복사';
+    btn.setAttribute('aria-label', '답변 복사');
+    btn.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      copyText(text)
+        .then(function () { toast('복사했어요'); })
+        .catch(function () { toast('복사하지 못했어요 · 길게 눌러 선택해 주세요'); });
+    });
+    return btn;
   }
 
   /** 말풍선 한 개 — 내 것은 오른쪽 노란 말풍선, AI 것은 왼쪽 흰 말풍선(아바타·이름 포함) */
@@ -941,7 +1114,10 @@
     var name = speaker || '메타 뮤즈';
     row.appendChild(node('div', 'avatar', name.charAt(0)));
     var main = node('div', 'row-main');
-    main.appendChild(node('div', 'speaker', name));
+    var head = node('div', 'speaker-row');
+    head.appendChild(node('span', 'speaker', name));
+    if (text) head.appendChild(copyButton(text));
+    main.appendChild(head);
     var theirs = metaLine(item, false, badge);
     if (theirs) line.appendChild(theirs);
     main.appendChild(line);
@@ -1145,6 +1321,7 @@
       var state = item.status === 'done' ? 'done' : (item.status === 'stopped' ? 'stopped' : 'wait');
       var stateText = state === 'done' ? '✓ 완료' : (state === 'stopped' ? '⏹ 중단됨' : '⏳ 대기 중');
       nameRow.appendChild(node('span', 'group-state ' + state, stateText));
+      if (item.reply) nameRow.appendChild(copyButton(item.reply));
       card.appendChild(nameRow);
       if (item.reply) {
         var body = node('div', 'group-body');
@@ -1688,6 +1865,36 @@
     el.starFilter.classList.toggle('active', state.starOnly);
   }
 
+  // ------------------------------------------------------ 📌 고정(로컬)
+  function readPins() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(PINS_KEY) || '{}');
+      if (raw && typeof raw === 'object') {
+        var clean = {};
+        Object.keys(raw).forEach(function (key) { if (raw[key]) clean[key] = true; });
+        return clean;
+      }
+    } catch (err) { /* 개인정보 보호 모드 */ }
+    return {};
+  }
+
+  function savePins() {
+    try { localStorage.setItem(PINS_KEY, JSON.stringify(state.pins)); } catch (err) { /* ignore */ }
+  }
+
+  function togglePin(thread) {
+    if (state.pins[thread.key]) {
+      delete state.pins[thread.key];
+      delete state.pinOpen[thread.key];
+      toast('📌 고정을 풀었어요');
+    } else {
+      state.pins[thread.key] = true;
+      toast('📌 맨 위에 고정했어요 (이 브라우저에 저장)');
+    }
+    savePins();
+    renderFeed();
+  }
+
   // ------------------------------------------------- 보기 방식(전체·일·주·월)
   function readView() {
     try {
@@ -1734,6 +1941,27 @@
 
   function saveLocalDeletes() {
     try { localStorage.setItem(DELETES_KEY, JSON.stringify(state.localDeletes.slice(0, 100))); } catch (err) { /* ignore */ }
+  }
+
+  function readPurged() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(PURGED_KEY) || '[]');
+      var map = {};
+      (Array.isArray(raw) ? raw : []).forEach(function (id) { if (typeof id === 'string' && id) map[id] = true; });
+      return map;
+    } catch (err) { return {}; }
+  }
+
+  function savePurged() {
+    try {
+      localStorage.setItem(PURGED_KEY, JSON.stringify(Object.keys(state.purged).slice(-300)));
+    } catch (err) { /* ignore */ }
+  }
+
+  function markPurged(id) {
+    if (!id || state.purged[id]) return;
+    state.purged[id] = true;
+    savePurged();
   }
 
   function recordDelete(data, thread) {
@@ -1815,8 +2043,8 @@
   }
 
   // ----------------------------------------------- 🗂️ 삭제 내역(휴지통) 서랍
-  function loadTrash() {
-    if (!state.token) return Promise.resolve([]);
+  function loadTrash(quiet) {
+    if (!state.token) { renderTrash(); return Promise.resolve([]); }
     return api('/api/muse-chat/trash?limit=40')
       .then(function (data) {
         state.trash = Array.isArray(data.entries) ? data.entries : [];
@@ -1827,7 +2055,8 @@
       .catch(function (err) {
         state.trashLoaded = true;
         renderTrash();
-        if (err.code !== 'unauthorized') toast('삭제 내역을 불러오지 못했어요: ' + err.message);
+        // 서버가 잠들었거나 비어 있어도 브라우저 삭제 내역은 그대로 보여 준다(조용히 넘어간다).
+        if (!quiet && err.code !== 'unauthorized') toast('삭제 내역을 불러오지 못했어요: ' + err.message);
         return [];
       });
   }
@@ -1836,6 +2065,7 @@
     var rows = [];
     var seen = {};
     state.trash.forEach(function (entry) {
+      if (state.purged[entry.id]) return;
       seen[entry.id] = true;
       rows.push({
         live: true, id: entry.id, at: entry.deleted_at, preview: entry.preview,
@@ -1843,6 +2073,8 @@
       });
     });
     state.localDeletes.forEach(function (entry) {
+      // 영구히 지운 내역은 목록에 남기지 않는다(예전 버전에서 purged 표시만 남긴 기록 포함).
+      if (entry.purged || state.purged[entry.id]) return;
       if (seen[entry.id]) return;
       rows.push({
         live: false, id: entry.id, at: entry.at, preview: entry.preview,
@@ -1853,6 +2085,30 @@
     return rows;
   }
 
+  /** 브라우저 삭제 내역 한 줄을 지운다. */
+  function forgetLocalDelete(id) {
+    var before = state.localDeletes.length;
+    state.localDeletes = state.localDeletes.filter(function (entry) { return entry.id !== id; });
+    if (state.localDeletes.length !== before) saveLocalDeletes();
+  }
+
+  /** 브라우저 삭제 내역을 통째로 비운다(localStorage 키까지 지운다). */
+  function clearLocalDeletes() {
+    state.localDeletes = [];
+    try { localStorage.removeItem(DELETES_KEY); } catch (err) { /* ignore */ }
+  }
+
+  /** 🗂️ 버튼의 건수 배지 — 삭제 내역이 있을 때만 보인다. */
+  function paintTrashBadge() {
+    if (!el.trashCount) return;
+    var count = trashRows().length;
+    el.trashCount.textContent = count > 99 ? '99+' : String(count);
+    el.trashCount.classList.toggle('hidden', count === 0);
+    if (el.trashBtn) el.trashBtn.title = count
+      ? '삭제 내역 ' + count + '건 · 되돌리기'
+      : '삭제 내역 · 되돌리기';
+  }
+
   function renderTrash() {
     if (!el.trashList) return;
     el.trashList.innerHTML = '';
@@ -1861,8 +2117,10 @@
     if (el.trashSummary) {
       el.trashSummary.textContent = rows.length
         ? '되돌릴 수 있는 기록 ' + restoreCount + '건' + (rows.length > restoreCount ? ' · 지난 내역 ' + (rows.length - restoreCount) + '건' : '')
-        : '';
+        : '0건';
     }
+    paintTrashBadge();
+    if (el.trashEmpty) el.trashEmpty.disabled = rows.length === 0;
     if (!rows.length) {
       el.trashList.appendChild(node('div', 'drawer-empty', '아직 지운 기록이 없어요.\n질문 옆 🗑️ 를 누르면 여기에 내역이 남고, 잠시 되돌릴 수 있어요.'));
       return;
@@ -1885,13 +2143,16 @@
         undo.type = 'button';
         undo.addEventListener('click', function () { restoreTrash(row.id); });
         actions.appendChild(undo);
-        var purge = node('button', 'purge', '영구 삭제');
-        purge.type = 'button';
-        purge.addEventListener('click', function () { purgeTrash(row.id); });
-        actions.appendChild(purge);
       } else {
-        actions.appendChild(node('span', 'trash-tag', row.restored ? '되돌려 복원됨' : '서버에서 사라짐 · 복원 불가'));
+        actions.appendChild(node('span', 'trash-tag', row.restored ? '되돌려 복원됨' : '서버 보관 끝 · 복원 불가'));
       }
+      // 모든 줄에 ✕ 삭제 — 서버 휴지통·브라우저 내역 모두 한 번에 정리한다.
+      var purge = node('button', 'purge del-one', '✕ 삭제');
+      purge.type = 'button';
+      purge.title = '이 삭제 기록을 영구히 지우기';
+      purge.setAttribute('data-done', row.id);
+      purge.addEventListener('click', function () { purgeTrash(row.id); });
+      actions.appendChild(purge);
       box.appendChild(actions);
       el.trashList.appendChild(box);
     });
@@ -1930,23 +2191,51 @@
       .then(function () { delete state.busy[busyKey]; });
   }
 
+  /**
+   * 삭제 내역을 영구히 지운다.
+   * trashId 없이 부르면 전체 지우기.
+   * 브라우저 내역은 서버 응답과 상관없이 먼저 지워, 서버가 잠들어 있어도 '지우기'가 막히지 않게 한다.
+   */
   function purgeTrash(trashId) {
-    var message = trashId
+    var one = Boolean(trashId);
+    var rows = trashRows();
+    var busyKey = one ? 'purge:' + trashId : 'purge:all';
+    if (state.busy[busyKey]) return;
+    var message = one
       ? '이 삭제 기록을 영구히 지울까요?\n되돌릴 수 없어요.'
-      : '삭제 내역을 전부 영구히 비울까요?\n되돌릴 수 없어요.';
+      : '삭제 내역 ' + rows.length + '건을 전부 지울까요?\n되돌릴 수 없어요.';
     if (!window.confirm('🗑️ ' + message)) return;
-    var body = { trash_ids: trashId ? [trashId] : [] };
-    if (!trashId) body.all = true;
-    api('/api/muse-chat/trash/empty', { method: 'POST', body: body })
-      .then(function (data) {
-        if (!trashId) {
-          state.localDeletes.forEach(function (entry) { entry.purged = true; });
-          saveLocalDeletes();
-        }
-        return loadTrash().then(function () { toast('영구히 비웠어요'); });
-      })
+    state.busy[busyKey] = true;
+
+    // ① 브라우저 기록 — 즉시 지우고 목록·배지를 바로 0건으로 맞춘다.
+    if (one) forgetLocalDelete(trashId);
+    else clearLocalDeletes();
+    // 서버 응답이 늦거나 실패해도 지운 것이 다시 보이지 않도록 id 를 남긴다.
+    if (one) markPurged(trashId);
+    else rows.forEach(function (row) { markPurged(row.id); });
+    state.trash = one
+      ? state.trash.filter(function (entry) { return entry.id !== trashId; })
+      : [];
+    renderTrash();
+    if (!one && rows.length === 0) { delete state.busy[busyKey]; return; }
+
+    // ② 서버 휴지통 — 'local-' 로만 남은 지난 내역은 서버에 없으니 부르지 않는다.
+    var serverTry = !(one && String(trashId).indexOf('local-') === 0);
+    var body = one ? { trash_ids: [trashId] } : { trash_ids: [], all: true };
+    var call = serverTry
+      ? api('/api/muse-chat/trash/empty', { method: 'POST', body: body }).then(function () { return true; })
+      : Promise.resolve(false);
+    call
       .catch(function (err) {
-        if (err.code !== 'unauthorized') toast('비우지 못했어요: ' + err.message);
+        // 이미 비어 있거나·서버가 잠들었거나·목록에 없는 id 여도 브라우저 쪽은 지워진 상태로 둔다.
+        if (err.code === 'unauthorized') return false;
+        return false;
+      })
+      .then(function () { return loadTrash(true); })
+      .then(function () {
+        delete state.busy[busyKey];
+        renderTrash();
+        toast(one ? '이 삭제 기록을 지웠어요' : '삭제 내역을 모두 지웠어요 · 0건');
       });
   }
 
@@ -2144,6 +2433,20 @@
     return btn;
   }
 
+  function pinButton(thread) {
+    var on = Boolean(state.pins[thread.key]);
+    var btn = node('button', 'tool-mini pin' + (on ? ' on' : ''), '📌');
+    btn.type = 'button';
+    btn.title = on ? '고정 해제' : '이 대화를 피드 맨 위에 고정 (이 브라우저에 저장)';
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.setAttribute('aria-label', on ? '고정 해제' : '고정');
+    btn.addEventListener('click', function (event) {
+      event.stopPropagation();
+      togglePin(thread);
+    });
+    return btn;
+  }
+
   function deleteButton(thread) {
     var btn = node('button', 'tool-mini del', '🗑️ 삭제');
     btn.type = 'button';
@@ -2158,6 +2461,7 @@
 
   function threadActions(thread) {
     var wrap = node('div', 'thread-actions');
+    wrap.appendChild(pinButton(thread));
     wrap.appendChild(starButton(thread));
     if (!state.showArchive) wrap.appendChild(deleteButton(thread));
     return wrap;
@@ -2203,8 +2507,8 @@
     return foot;
   }
 
-  function buildThreadNode(thread) {
-    var wrap = node('div', 'thread' + (state.showArchive ? ' thread-archived' : ''));
+  function buildThreadNode(thread, inPin) {
+    var wrap = node('div', 'thread' + (state.showArchive ? ' thread-archived' : '') + (inPin ? ' in-pin' : ''));
     wrap.setAttribute('data-thread', thread.key);
     var winner = threadWinner(thread);
     wrap.appendChild(threadBar(thread, winner));
@@ -2218,6 +2522,50 @@
     });
     wrap.appendChild(threadFooter(thread));
     return wrap;
+  }
+
+  /** 📌 고정된 대화 영역 — 카드를 누르면 그 자리에서 펼치고, 📌 해제로 빼낸다. */
+  function buildPinSection(pinned) {
+    var box = node('div', 'pin-box');
+    var head = node('div', 'pin-head');
+    head.appendChild(node('span', 'pin-title', '📌 고정된 대화'));
+    head.appendChild(node('span', 'pin-count', pinned.length + '개'));
+    box.appendChild(head);
+    pinned.forEach(function (thread) {
+      var open = Boolean(state.pinOpen[thread.key]);
+      var card = node('div', 'pin-card' + (open ? ' open' : ''));
+      var row = node('div', 'pin-row');
+      var main = node('button', 'pin-main');
+      main.type = 'button';
+      main.setAttribute('aria-expanded', open ? 'true' : 'false');
+      main.title = open ? '접기' : '고정된 대화 펼쳐 보기';
+      main.appendChild(node('span', 'pin-caret', open ? '▾' : '▸'));
+      main.appendChild(node('span', 'pin-kind', threadTitle(thread)));
+      main.appendChild(node('span', 'pin-preview', previewOf(thread) || '(내용 없음)'));
+      main.appendChild(node('span', 'pin-when', shortStamp(thread.at)));
+      main.addEventListener('click', function () {
+        state.pinOpen[thread.key] = !state.pinOpen[thread.key];
+        renderFeed();
+      });
+      row.appendChild(main);
+      var off = node('button', 'pin-off', '📌 해제');
+      off.type = 'button';
+      off.title = '고정 해제 — 원래 자리로 돌아갑니다';
+      off.setAttribute('aria-label', '고정 해제');
+      off.addEventListener('click', function (event) {
+        event.stopPropagation();
+        togglePin(thread);
+      });
+      row.appendChild(off);
+      card.appendChild(row);
+      if (open) {
+        var body = node('div', 'pin-body');
+        body.appendChild(buildThreadNode(thread, true));
+        card.appendChild(body);
+      }
+      box.appendChild(card);
+    });
+    return box;
   }
 
   function buildPeriodNode(group) {
@@ -2318,6 +2666,8 @@
     paintArchiveButton();
     var threads = visibleThreads();
     updateFeedCount(threads);
+    var pinned = state.pins ? threads.filter(function (thread) { return Boolean(state.pins[thread.key]); }) : [];
+    if (pinned.length) container.appendChild(buildPinSection(pinned));
     if (!threads.length) {
       container.appendChild(emptyState());
       state.forceBottom = false;
@@ -2351,6 +2701,85 @@
     renderLiveBar();
     updateCompose();
     loadBubbleImages();
+  }
+
+  // ---------------------------------------------------- 🎙️ 말해서 입력
+  var SpeechCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var speech = null;
+
+  function setListening(on) {
+    state.listening = Boolean(on);
+    if (el.micBtn) {
+      el.micBtn.classList.toggle('listening', state.listening);
+      el.micBtn.setAttribute('aria-pressed', state.listening ? 'true' : 'false');
+      el.micBtn.title = state.listening ? '듣는 중 · 눌러서 멈춤' : '말한 내용을 입력창에 받아 적어요 (한국어)';
+    }
+    if (el.micLabel) el.micLabel.textContent = state.listening ? '듣는 중' : '말하기';
+    if (el.micIcon) el.micIcon.textContent = state.listening ? '🔴' : '🎙️';
+  }
+
+  function toggleMic() {
+    if (!SpeechCtor) {
+      toast('이 브라우저는 음성 입력을 지원하지 않아요 · 크롬·삼성 인터넷에서 써 보세요');
+      return;
+    }
+    if (state.listening && speech) {
+      try { speech.stop(); } catch (err) { /* ignore */ }
+      return;
+    }
+    startSpeech();
+  }
+
+  /** 받아쓴 말을 입력창에 붙인다 — 중간 결과는 끝에 미리 보여 주고, 확정되면 그대로 굳힌다. */
+  function paintSpeech(interim) {
+    if (!el.input) return;
+    var text = String(state.speechBase || '') + String(state.speechFinal || '') + String(interim || '');
+    el.input.value = text;
+    el.input.scrollTop = el.input.scrollHeight;
+  }
+
+  function startSpeech() {
+    if (!el.input) return;
+    setComposer(false, { persist: false });
+    if (!speech) {
+      speech = new SpeechCtor();
+      speech.lang = 'ko-KR';
+      speech.continuous = false;
+      speech.interimResults = true;
+      speech.maxAlternatives = 1;
+      speech.onresult = function (event) {
+        var interim = '';
+        for (var i = event.resultIndex; i < event.results.length; i += 1) {
+          var result = event.results[i];
+          if (result.isFinal) state.speechFinal += result[0].transcript;
+          else interim += result[0].transcript;
+        }
+        paintSpeech(interim);
+      };
+      speech.onerror = function (event) {
+        setListening(false);
+        var code = event && event.error ? event.error : '';
+        if (code === 'not-allowed' || code === 'service-not-allowed') toast('마이크 권한을 허용해 주세요');
+        else if (code === 'no-speech') toast('말소리를 못 들었어요 · 다시 눌러 주세요');
+        else if (code && code !== 'aborted') toast('음성 입력을 쓰지 못했어요 · ' + code);
+      };
+      speech.onend = function () {
+        setListening(false);
+        try { el.input.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+      };
+    }
+    // 이미 적힌 글이 있으면 뒤에 이어 붙인다
+    var existing = String(el.input.value || '');
+    state.speechBase = existing && !/\s$/.test(existing) ? existing + ' ' : existing;
+    state.speechFinal = '';
+    try {
+      speech.start();
+      setListening(true);
+      toast('🎙️ 듣고 있어요 · 말씀하세요');
+    } catch (err) {
+      setListening(false);
+      toast('음성 입력을 시작하지 못했어요 · 잠시 뒤 다시 눌러 주세요');
+    }
   }
 
   // ---------------------------------------------------- 입력창 접기 · 펼치기
@@ -2952,6 +3381,11 @@
     el.trashDrawer = $('trash-drawer');
     el.trashList = $('trash-list');
     el.trashSummary = $('trash-summary');
+    el.trashCount = $('trash-count');
+    el.notifyBtn = $('notify-btn');
+    el.micBtn = $('mic-btn');
+    el.micLabel = $('mic-label');
+    el.micIcon = $('mic-icon');
     el.trashClose = $('trash-close');
     el.trashDone = $('trash-done');
     el.trashEmpty = $('trash-empty');
@@ -2961,6 +3395,19 @@
     state.stars = readStars();
     state.archive = readArchive();
     state.localDeletes = readLocalDeletes();
+    state.purged = readPurged();
+    // 이미 영구히 지운 내역은 저장소에서도 정리한다
+    var keptDeletes = state.localDeletes.filter(function (entry) {
+      return !state.purged[entry.id] && !entry.purged;
+    });
+    if (keptDeletes.length !== state.localDeletes.length) {
+      state.localDeletes = keptDeletes;
+      saveLocalDeletes();
+    }
+    state.pins = readPins();
+    state.muteNotify = readNotifyMute();
+    paintTrashBadge();
+    paintNotify();
     readSettings();
     state.quickChips = readQuickChips();
     state.composerPref = readComposerPref();
@@ -3011,6 +3458,8 @@
     }
     // 🗂️ 삭제 내역 서랍
     if (el.trashBtn) el.trashBtn.addEventListener('click', openTrash);
+    if (el.notifyBtn) el.notifyBtn.addEventListener('click', toggleNotify);
+    if (el.micBtn) el.micBtn.addEventListener('click', toggleMic);
     if (el.trashClose) el.trashClose.addEventListener('click', closeTrash);
     if (el.trashDone) el.trashDone.addEventListener('click', closeTrash);
     if (el.trashEmpty) el.trashEmpty.addEventListener('click', function () { purgeTrash(null); });
@@ -3157,9 +3606,14 @@
         if (state.timer) { clearInterval(state.timer); state.timer = null; }
         return;
       }
+      clearNewReplyTitle();
       if (!state.token) return;
       restartPolling();
       sync(true, true);  // 돌아오면 즉시 한 번 맞춘다
+    });
+    // 페이지를 다시 만지면 [새 답변] 제목을 원래대로 돌린다
+    ['pointerdown', 'keydown'].forEach(function (type) {
+      document.addEventListener(type, clearNewReplyTitle, { passive: true });
     });
   }
 
