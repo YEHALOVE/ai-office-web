@@ -115,9 +115,20 @@
   }));
 
   function boot() {
-    var script = document.createElement('script');
-    script.src = 'app.js';
-    document.body.appendChild(script);
+    // 실제 index.html 의 화면 마크업을 그대로 가져와 붙인다
+    fetch('index.html')
+      .then(function (res) { return res.text(); })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        document.body.appendChild(doc.getElementById('login-screen'));
+        document.body.appendChild(doc.getElementById('app-screen'));
+        var script = document.createElement('script');
+        script.src = 'app.js';
+        document.body.appendChild(script);
+      })
+      .catch(function (err) {
+        document.body.textContent = '미리보기 실패: ' + err.message;
+      });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
