@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>미리보기 · AI 비서실 기록 정리 (모의 데이터)</title><!-- 임시 확인용 · 확인 후 제거 -->
+</head>
+<body>
+<script>
+/* 390px 확인용: 같은 페이지를 390×844 iframe으로 한 번 더 띄운다. */
+(function () {
+  var params = new URLSearchParams(location.search);
+  if (params.get('frame') === '390') {
+    document.body.style.margin = '0';
+    document.body.style.background = '#64748b';
+    var frame = document.createElement('iframe');
+    frame.src = 'preview.html?inner=1&v=' + Date.now();
+    frame.style.cssText = 'width:390px;height:844px;border:0;display:block;margin:0 auto;background:#bacee0';
+    document.body.appendChild(frame);
+    document.title = '390px 미리보기';
+    return;
+  }
+
+  window.AI_OFFICE_CONFIG = {
+    RELAY_URL: 'https://preview.invalid',
+    GOOGLE_CLIENT_ID: 'preview-client-id.apps.googleusercontent.com'
+  };
+
+  var OUTER_STYLE = 'html,body{margin:0;background:#bacee0;}body{height:100dvh;}';
+
+  function boot() {
+    var stamp = '?v=' + Date.now();
+    fetch('index.html' + stamp)
+      .then(function (res) { return res.text(); })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var style = document.createElement('style');
+        style.textContent = OUTER_STYLE;
+        document.head.appendChild(style);
+        document.body.appendChild(doc.getElementById('login-screen'));
+        document.body.appendChild(doc.getElementById('app-screen'));
+        var link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'styles.css' + stamp;
+        document.head.appendChild(link);
+        // 모의 relay(fetch 가로채기) → 실제 app.js 순서로 넣는다.
+        var mock = document.createElement('script');
+        mock.src = 'preview-mock.js' + stamp;
+        mock.onload = function () {
+          var script = document.createElement('script');
+          script.src = 'app.js' + stamp;
+          document.body.appendChild(script);
+        };
+        document.body.appendChild(mock);
+      })
+      .catch(function (err) {
+        document.body.textContent = '미리보기 실패: ' + err.message;
+      });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>
