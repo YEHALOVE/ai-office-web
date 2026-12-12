@@ -92,7 +92,8 @@
   }
 
   var GID = 'cmp-1';
-  var ITEMS = [
+  var ITEMS = [];
+  if (!params.get('empty')) ITEMS = [
     // 진행 중인 회의 1턴 (대기) — 상태 바·중단 버튼 확인
     item({ id: 'm0', age: 40, message: '[자동 회의 1/6] 주제: 12월 가족 여행 계획', source: 'groq',
            origin: 'user', meeting_id: 'mt-live', topic: '12월 가족 여행 계획', turn_index: 1, max_turns: 6,
