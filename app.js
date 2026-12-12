@@ -13,13 +13,11 @@
   var TURN_CHOICES = [4, 6, 8, 20, 100];
   var TURN_MIN = 2;
   var TURN_MAX = 100;
-  // 자동 회의는 4자(Groq · 제미나이 · 메타 뮤즈 · 피클)로 연다 — 화면에 체크박스가 없다.
-  // 서버에 GROQ_API_KEY가 없으면 서버가 3자로 열고, 화면도 /api/health를 보고 맞춘다.
-  var MEETING_MEMBERS_4 = '4자 토론 (제미나이 · Groq · 메타 뮤즈 · 피클)';
-  var MEETING_MEMBERS_3 = '3자 토론 (제미나이 · 메타 뮤즈 · 피클)';
+  // 자동 회의는 켜져 있는 AI 멤버 수만큼 늘어난다 — 서버에 키가 없는 AI는 빠진다.
+  // (모두 켜지면 5자: 제미나이 · Groq · Z.ai · 메타 뮤즈 · 피클)
   // 발화자 이름·말풍선 색 구분
-  var SPEAKERS = { pickle: '피클 AI', gemini: '제미나이', groq: 'Groq' };
-  var AGENTS = { pickle: 'pickle', gemini: 'gemini', groq: 'groq' };
+  var SPEAKERS = { pickle: '피클 AI', gemini: '제미나이', groq: 'Groq', zai: 'Z.ai' };
+  var AGENTS = { pickle: 'pickle', gemini: 'gemini', groq: 'groq', zai: 'zai' };
   var OFFICE_POLL_MS = 25000;
   var ROOM_POLL_MS = 28000;
 
@@ -35,9 +33,12 @@
     activeTab: 'office',
     timer: null,
     sending: false,
+    refreshing: false,
     booted: false,
     // true=Groq 포함, false=서버에 GROQ_API_KEY 없음, null=아직 모름(포함으로 본다)
-    groqOn: null
+    groqOn: null,
+    // true=Z.ai 포함, false=서버에 ZAI_API_KEY 없음, null=아직 모름(포함으로 본다)
+    zaiOn: null
   };
 
   var el = {};
@@ -68,13 +69,34 @@
     return state.groqOn !== false;
   }
 
-  function meetingMembers() {
-    return groqOn() ? MEETING_MEMBERS_4 : MEETING_MEMBERS_3;
+  /** 지금 회의에 Z.ai가 들어오는지 (모르면 들어오는 것으로 본다) */
+  function zaiOn() {
+    return state.zaiOn !== false;
   }
 
-  /** 1턴을 맡는 AI 이름 (서버도 Groq → 제미나이 순) */
+  /** 회의 참가자 이름을 서버와 같은 순서로 만든다(제미나이 · Groq · Z.ai · 메타 뮤즈 · 피클) */
+  function meetingMembersList() {
+    var members = ['제미나이'];
+    if (groqOn()) members.push('Groq');
+    if (zaiOn()) members.push('Z.ai');
+    members.push('메타 뮤즈', '피클');
+    return members;
+  }
+
+  function meetingMembers() {
+    var members = meetingMembersList();
+    return members.length + '자 토론 (' + members.join(' · ') + ')';
+  }
+
+  /** 1턴을 맡는 AI 이름 (서버도 Groq → 제미나이 → Z.ai 순) */
+  function firstSpeakerName() {
+    if (groqOn()) return 'Groq';
+    if (zaiOn()) return 'Z.ai';
+    return '제미나이';
+  }
+
   function firstSpeaker() {
-    return groqOn() ? 'Groq이 먼저 답해요' : '제미나이가 먼저 답해요';
+    return firstSpeakerName() + '이 먼저 답해요';
   }
 
   function agentClass(source) {
@@ -240,17 +262,19 @@
     restartPolling();
   }
 
-  /** /api/health로 Groq(그리고 제미나이) 준비 상태를 확인해 안내를 맞춘다. */
+  /** /api/health로 Groq·Z.ai(그리고 제미나이) 준비 상태를 확인해 안내를 맞춘다. */
   function loadHealth() {
-    if (!RELAY_URL) return Promise.resolve();
+    if (!RELAY_URL) return Promise.resolve(false);
     return fetch(RELAY_URL + '/api/health')
       .then(function (res) { return res.json(); })
       .then(function (data) {
-        if (!data || typeof data !== 'object') return;
+        if (!data || typeof data !== 'object') return false;
         state.groqOn = Boolean(data.groq_configured);
+        state.zaiOn = Boolean(data.zai_configured);
         updatePlaceholders();
+        return true;
       })
-      .catch(function () { /* 상태를 못 읽으면 4자 안내 그대로 */ });
+      .catch(function () { return false; /* 상태를 못 읽으면 지금 안내를 그대로 둔다 */ });
   }
 
   function restartPolling() {
@@ -273,17 +297,61 @@
   }
 
   // --------------------------------------------------------------- sync
+  function two(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  /** 마지막으로 피드를 받아 온 시각을 보여 준다(자동·수동 모두). */
+  function markSynced() {
+    if (!el.syncTime) return;
+    var now = new Date();
+    el.syncTime.textContent = '마지막 동기화 ' +
+      two(now.getHours()) + ':' + two(now.getMinutes()) + ':' + two(now.getSeconds());
+  }
+
+  /** 새로고침 버튼의 로딩 상태(중복 클릭 방지) */
+  function setRefreshing(on) {
+    state.refreshing = on;
+    if (!el.refreshBtn) return;
+    el.refreshBtn.disabled = on;
+    el.refreshBtn.classList.toggle('busy', on);
+    el.refreshBtn.setAttribute('aria-busy', on ? 'true' : 'false');
+    var label = el.refreshBtn.querySelector('.refresh-label');
+    if (label) label.textContent = on ? '불러오는 중' : '새로고침';
+  }
+
+  /** 사용자가 직접 누르는 새로고침 — 피드와 준비 상태(/api/health)를 다시 읽는다. */
+  function manualRefresh() {
+    if (state.refreshing || !state.token) return;
+    setRefreshing(true);
+    Promise.all([sync(true), loadHealth()])
+      .then(function (results) {
+        if (results[0] === false) {
+          toast('새로고침하지 못했어요. 네트워크를 확인하고 다시 눌러 주세요.');
+          return;
+        }
+        toast('새로고침했어요 · ' + el.syncTime.textContent.replace('마지막 동기화 ', ''));
+      })
+      .catch(function () {
+        toast('새로고침에 실패했어요. 잠시 뒤 다시 눌러 주세요.');
+      })
+      .then(function () { setRefreshing(false); });
+  }
+
   function sync(quiet) {
-    if (!state.token) return Promise.resolve();
+    if (!state.token) return Promise.resolve(false);
     return api('/api/muse-chat/feed?limit=200')
       .then(function (data) {
         state.items = Array.isArray(data.items) ? data.items : [];
         render();
+        markSynced();
         ackVisible();
+        return true;
       })
       .catch(function (err) {
-        if (err.code === 'unauthorized') return;
+        if (err.code === 'unauthorized') return false;
         if (!quiet) toast('동기화 실패: ' + err.message);
+        return false;
       });
   }
 
@@ -359,7 +427,7 @@
     if (which === 'room') {
       box.innerHTML = state.roomMode === 'meeting'
         ? '아직 회의가 없어요.<br>주제를 적으면 ' + meetingMembers() + '로 토론해요.<br>' +
-          (groqOn() ? 'Groq이' : '제미나이가') + ' 먼저 답하고, 그다음은 직전 발언자를 뺀 나머지가 무작위로 이어요.'
+          firstSpeakerName() + ' 먼저 답하고, 그다음은 직전 발언자를 뺀 나머지가 무작위로 이어요.'
         : '아직 대화가 없어요.<br>피클 AI에게 한 가지만 물어보세요.';
     } else {
       box.innerHTML = '아직 지시가 없어요.<br>대상을 고르고 한 가지만 적어 주세요.';
@@ -417,7 +485,7 @@
 
   /** 회의 구성원·순서 안내 문구 (구성원 이름은 안내 뱃지가 보여 준다) */
   function meetingChain() {
-    return groqOn() ? '4자 토론' : '3자 토론';
+    return meetingMembersList().length + '자 토론';
   }
 
   function paintPills(container, activeValue) {
@@ -497,6 +565,9 @@
     } else if (state.officeTarget === 'groq') {
       el.officeInput.placeholder = 'Groq에게 한 가지만 물어보세요';
       el.officeHint.textContent = 'Groq은 바로 답해요 (1~2초)';
+    } else if (state.officeTarget === 'zai') {
+      el.officeInput.placeholder = 'Z.ai에게 한 가지만 물어보세요';
+      el.officeHint.textContent = 'Z.ai(GLM)는 바로 답해요 (1~3초)';
     } else {
       el.officeInput.placeholder = '피클 AI에게 한 가지만 물어보세요';
       el.officeHint.textContent = '피클이 5분 안에 확인해요';
@@ -534,9 +605,10 @@
     var body = { message: message, target: target };
     if (target === 'meeting') {
       body.meeting_turns = state.meetingTurns;
-      // 화면에서 고를 것이 없다 — 자동 회의는 4자 토론(Groq·제미나이 포함)
+      // 화면에서 고를 것이 없다 — 자동 회의는 키가 있는 AI 멤버를 모두 넣는다
       body.include_gemini = true;
       body.include_groq = true;
+      body.include_zai = true;
     }
 
     api('/api/muse-chat/send-signal', { method: 'POST', body: body })
@@ -586,6 +658,8 @@
     el.roomFeed = $('room-feed');
     el.btnTidy = $('btn-tidy');
     el.btnUndo = $('btn-undo');
+    el.refreshBtn = $('refresh-btn');
+    el.syncTime = $('sync-time');
 
     state.meetingTurns = readTurns();
 
@@ -612,7 +686,7 @@
     wireTurns(el.officeTurns);
     wireTurns(el.roomTurns);
 
-    // 자동 회의는 언제나 4자 토론(Groq·제미나이 포함) — 체크박스 없이 안내 뱃지만 보여 준다
+    // 자동 회의는 언제나 키가 있는 AI 멤버 전원(최대 5자) — 체크박스 없이 안내 뱃지만 보여 준다
 
     el.officeSend.addEventListener('click', function () {
       sendMessage(el.officeInput.value, state.officeTarget, el.officeInput);
@@ -642,6 +716,8 @@
     });
 
     $('logout-btn').addEventListener('click', function () { signOut(''); });
+
+    if (el.refreshBtn) el.refreshBtn.addEventListener('click', manualRefresh);
 
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden && state.token) sync(true);

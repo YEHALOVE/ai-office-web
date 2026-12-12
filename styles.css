@@ -14,6 +14,9 @@
   --gemini-line: #bae6fd;
   --groq: #fff4e5;
   --groq-line: #fed7aa;
+  /* Z.ai(GLM): 살구·하늘·연보라·앰버와 겹치지 않는 로즈 계열 */
+  --zai: #ffe4e6;
+  --zai-line: #fecdd3;
   --brand: #111827;
   --accent: #2563eb;
   --radius: 16px;
@@ -151,6 +154,48 @@ html, body {
   flex-direction: column;
   padding: 14px 14px calc(14px + var(--safe-bottom));
 }
+
+/* ---------------------------------------------------------- sync bar */
+.sync-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 16px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.sync-bar .sync-time {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.refresh {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  border: 1px solid var(--line);
+  background: #f9fafb;
+  color: #374151;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.refresh:hover { background: #f3f4f6; }
+.refresh:disabled { opacity: .55; cursor: default; }
+.refresh .refresh-icon { display: block; flex: none; }
+.refresh.busy .refresh-icon { animation: spin 0.9s linear infinite; }
+/* 애니메이션 기준점을 아이콘 가운데로 */
+.refresh .refresh-icon { transform-origin: 50% 50%; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------------------------------------------------------- compose UI */
 .compose-card {
@@ -370,6 +415,13 @@ textarea:focus { outline: 2px solid #c7d2fe; border-color: #a5b4fc; background: 
   border-radius: 16px 16px 16px 5px;
 }
 .row.agent.groq .speaker { color: #b45309; font-weight: 700; }
+/* Z.ai(GLM): 로즈/코랄 계열 */
+.row.agent.zai .bubble {
+  background: var(--zai);
+  border: 1px solid var(--zai-line);
+  border-radius: 16px 16px 16px 5px;
+}
+.row.agent.zai .speaker { color: #be123c; font-weight: 700; }
 
 .chip {
   display: inline-block;
@@ -449,11 +501,13 @@ textarea:focus { outline: 2px solid #c7d2fe; border-color: #a5b4fc; background: 
   .bubble { max-width: 88%; font-size: 14px; }
   .pills { gap: 7px; }
   .pill { padding: 7px 14px; }
-  /* 다섯 개(피클·뮤즈·제미나이·Groq·자동 회의)가 한 줄에 다 못 들어가면 자연스럽게 두 줄 */
+  /* 여섯 개(피클·뮤즈·제미나이·Groq·Z.ai·자동 회의)가 한 줄에 다 못 들어가면 자연스럽게 두 줄 */
   .pill.small { padding: 6px 9px; font-size: 11.5px; }
   .turns-input { width: 54px; padding: 6px 6px; font-size: 11.5px; }
-  /* 4자 토론 뱃지가 390px에서 두 줄로 넘칠 때 글자를 조금 줄인다 */
+  /* 5자 토론 뱃지가 390px에서 두 줄로 넘칠 때 글자를 조금 줄인다 */
   .meeting-members { font-size: 12px; padding: 6px 10px; }
+  .sync-bar { padding: 6px 12px; font-size: 11.5px; }
+  .refresh { padding: 5px 10px; font-size: 11.5px; }
   .room-tools { gap: 8px; }
   .seg { padding: 7px 12px; }
   .login-card { padding: 24px 18px 20px; }
