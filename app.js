@@ -95,10 +95,6 @@
     return '제미나이';
   }
 
-  function firstSpeaker() {
-    return firstSpeakerName() + '이 먼저 답해요';
-  }
-
   function agentClass(source) {
     return AGENTS[source] || 'muse';
   }
@@ -427,7 +423,7 @@
     if (which === 'room') {
       box.innerHTML = state.roomMode === 'meeting'
         ? '아직 회의가 없어요.<br>주제를 적으면 ' + meetingMembers() + '로 토론해요.<br>' +
-          firstSpeakerName() + ' 먼저 답하고, 그다음은 직전 발언자를 뺀 나머지가 무작위로 이어요.'
+          firstSpeakerName() + '부터 빠른 AI들이 먼저 토론하고, 마지막 턴은 피클이 전체를 정리해요.'
         : '아직 대화가 없어요.<br>피클 AI에게 한 가지만 물어보세요.';
     } else {
       box.innerHTML = '아직 지시가 없어요.<br>대상을 고르고 한 가지만 적어 주세요.';
@@ -554,7 +550,8 @@
     paintTurns(el.officeTurns);
 
     if (officeMeeting) {
-      el.officeInput.placeholder = state.meetingTurns + '턴 회의 주제를 입력하세요 · ' + firstSpeaker();
+      el.officeInput.placeholder = state.meetingTurns + '턴 회의 주제를 입력하세요 · ' +
+        firstSpeakerName() + '부터, 마지막은 피클이 정리해요';
       el.officeHint.textContent = state.meetingTurns + '턴 회의 · ' + meetingChain();
     } else if (state.officeTarget === 'muse') {
       el.officeInput.placeholder = '메타 뮤즈에게 한 가지만 물어보세요';
@@ -580,7 +577,7 @@
     paintPills(el.roomMode, state.roomMode);
 
     el.roomInput.placeholder = roomMeeting
-      ? state.meetingTurns + '턴 회의 주제를 입력하세요 · ' + firstSpeaker()
+      ? state.meetingTurns + '턴 회의 주제를 입력하세요 · ' + firstSpeakerName() + '부터, 마지막은 피클이 정리해요'
       : '피클 AI에게 한 가지만 물어보세요';
     el.roomHint.textContent = roomMeeting
       ? state.meetingTurns + '턴 회의 · ' + meetingChain() + ' (최대 100턴)'
