@@ -247,7 +247,6 @@
       .then(function (data) {
         state.items = Array.isArray(data.items) ? data.items : [];
         render();
-        ackVisible();
       })
       .catch(function (err) {
         if (err.code === 'unauthorized') return;
@@ -255,18 +254,6 @@
       });
   }
 
-  function ackVisible() {
-    var pendingIds = [];
-    state.items.forEach(function (item) {
-      if (!item.acked && !state.ackedIds[item.id]) pendingIds.push(item.id);
-    });
-    if (!pendingIds.length) return;
-    pendingIds.slice(0, 50).forEach(function (id) { state.ackedIds[id] = true; });
-    api('/api/muse-chat/ack', { method: 'POST', body: { ids: pendingIds.slice(0, 50) } })
-      .catch(function () {
-        pendingIds.forEach(function (id) { delete state.ackedIds[id]; });
-      });
-  }
 
   // ------------------------------------------------------------- render
   function node(tag, className, text) {
@@ -341,8 +328,12 @@
     var compact = which === 'room' && state.compact;
     var items = state.items.slice();
     if (which === 'office') {
-      // 비서실 지시 탭은 사용자가 낸 지시만 보여 준다(회의 중계 턴은 채팅방에서).
-      items = items.filter(function (item) { return item.origin === 'user'; });
+      // 비서실 지시 탭은 사용자가 낸 지시를 보여 준다. 단, 회의는 이 탭에서
+      // 시작할 수 있고 2턴부터는 origin='relay'라서, 회의 항목까지 포함하지
+      // 않으면 첫 답변 뒤의 답글이 이 탭에서 보이지 않는다.
+      items = items.filter(function (item) {
+        return item.origin === 'user' || isMeeting(item);
+      });
     }
     if (!items.length) {
       container.appendChild(emptyState(which));
