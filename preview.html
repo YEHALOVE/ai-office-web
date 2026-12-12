@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>미리보기 · AI 비서실 (모의 데이터)</title><!-- 임시 확인용 · 확인 후 제거 -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  if (params.get('frame') === '390') {
+    document.body.style.margin = '0';
+    document.body.style.background = '#64748b';
+    var frame = document.createElement('iframe');
+    frame.src = 'preview.html?inner=1&v=' + Date.now();
+    frame.style.cssText = 'width:390px;height:844px;border:0;display:block;margin:0 auto;background:#f5f6f8';
+    document.body.appendChild(frame);
+    document.title = '390px 미리보기';
+    return;
+  }
+
+  window.AI_OFFICE_CONFIG = {
+    RELAY_URL: 'https://preview.invalid',
+    GOOGLE_CLIENT_ID: 'preview-client-id.apps.googleusercontent.com'
+  };
+
+  function gradientImage() {
+    var c = document.createElement('canvas');
+    c.width = 720; c.height = 400;
+    var g = c.getContext('2d');
+    var grad = g.createLinearGradient(0, 0, 720, 400);
+    grad.addColorStop(0, '#1d4ed8');
+    grad.addColorStop(1, '#0ea5e9');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 720, 400);
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    g.font = 'bold 44px sans-serif';
+    g.fillText('결과 카드 이미지', 40, 110);
+    return c.toDataURL('image/jpeg', 0.8);
+  }
+  var IMG = gradientImage();
+
+  var PROMPT = '```text\n너는 15년차 IT 테크 블로거다.\n아래 주제로 네이버 상위 노출되는 글을 써라.\n- 주제: [주제]\n- 분량: 1,800자\n- 형식: 소제목 3개 + 표 1개\n- 말투: 존댓말, 경험담 포함\n```';
+
+  var RICH = [
+    '## 구조 요약',
+    '- **입력**: 간판 사진 한 장',
+    '- **처리**: OCR → 표 추출 → 사람이 확인',
+    '',
+    '| 항목 | 값 | 비고 |',
+    '| --- | --- | --- |',
+    '| 영업시간 | 10:00–22:00 | 매일 |',
+    '| 전화 | 02-000-0000 | **확인 필요** |',
+    '',
+    '```js',
+    'const shop = { open: "10:00", close: "22:00" };',
+    'console.log(shop.open);',
+    '```',
+    '',
+    '```svg',
+    '<svg viewBox="0 0 260 110" xmlns="http://www.w3.org/2000/svg">',
+    '  <rect x="8" y="30" width="80" height="46" rx="10" fill="#e0f2fe" stroke="#0ea5e9"/>',
+    '  <text x="22" y="58" font-size="13" fill="#0c4a6e">사진 입력</text>',
+    '  <line x1="92" y1="53" x2="120" y2="53" stroke="#334155" stroke-width="2"/>',
+    '  <rect x="124" y="30" width="80" height="46" rx="10" fill="#fef3c7" stroke="#f59e0b"/>',
+    '  <text x="136" y="58" font-size="13" fill="#78350f">표 추출</text>',
+    '</svg>',
+    '```'
+  ].join('\n');
+
+  var now = Date.now();
+  function iso(sec) { return new Date(now - sec * 1000).toISOString(); }
+  function item(o) {
+    return {
+      id: o.id, message: o.message, source: o.source, status: o.status || 'done',
+      reply: o.reply || null, created_at: iso(o.age || 60),
+      replied_at: o.reply ? iso((o.age || 60) - 20) : null,
+      acked: false, meeting_id: o.meeting_id || null, topic: o.topic || o.message,
+      turn_index: o.turn_index || 1, max_turns: o.max_turns || 1, turns_left: o.turns_left || 0,
+      origin: o.origin || 'user', respondent: o.source,
+      mode: o.mode || 'discuss', mode_label: '',
+      participants: o.participants || [o.source], has_image: false, image_data_url: null,
+      has_reply_image: !!o.replyImage, reply_image_data_url: null,
+      group_id: o.group_id || null, group_kind: o.group_kind || null,
+      output_formats: o.formats || ['text'],
+      stopped: o.status === 'stopped', stopped_at: o.status === 'stopped' ? iso(20) : null,
+      meeting_stopped: !!o.meetingStopped,
+      __replyImage: o.replyImage ? IMG : null
+    };
+  }
+
+  var GID = 'cmp-1';
+  var ITEMS = [
+    // 진행 중인 회의 1턴 (대기) — 상태 바·중단 버튼 확인
+    item({ id: 'm0', age: 40, message: '[자동 회의 1/6] 주제: 12월 가족 여행 계획', source: 'groq',
+           origin: 'user', meeting_id: 'mt-live', topic: '12월 가족 여행 계획', turn_index: 1, max_turns: 6,
+           turns_left: 5, status: 'pending', mode: 'execute', formats: ['prompt'] }),
+
+    // 프롬프트 출력
+    item({ id: 'p1', age: 200, message: '블로그 글 써 줘', source: 'gemini', formats: ['prompt', 'table'],
+           reply: '아래 프롬프트를 그대로 복사해 다른 AI에 붙여넣으면 됩니다.\n\n' + PROMPT }),
+
+    // 지난 회의 (완료)
+    item({ id: 'm1', age: 900, message: '[자동 회의 1/4] 주제: 주말 나들이 동선', source: 'groq',
+           origin: 'user', meeting_id: 'mt1', topic: '주말 나들이 동선', turn_index: 1, max_turns: 4,
+           turns_left: 3, mode: 'execute',
+           reply: '이동 시간을 30분 안으로 묶는 표를 만들었습니다.\n\n| 코스 | 시간 |\n| --- | --- |\n| 집 → 공원 | 20분 |' }),
+    item({ id: 'm2', age: 860, message: '[자동 회의 2/4] 주제: 주말 나들이 동선', source: 'gemini', origin: 'relay',
+           meeting_id: 'mt1', topic: '주말 나들이 동선', turn_index: 2, max_turns: 4, turns_left: 2, mode: 'execute',
+           reply: RICH }),
+    item({ id: 'm3', age: 800, message: '[자동 회의 4/4] 주제: 주말 나들이 동선', source: 'pickle', origin: 'relay',
+           meeting_id: 'mt1', topic: '주말 나들이 동선', turn_index: 4, max_turns: 4, turns_left: 0, mode: 'execute',
+           formats: ['image'], replyImage: true, reply: '정리했습니다. 아래 그림과 같이 진행하시면 됩니다.' }),
+
+    // 중단된 회의 턴
+    item({ id: 's1', age: 300, message: '[자동 회의 3/8] 주제: 부업 자동화 점검', source: 'gemini', origin: 'relay',
+           meeting_id: 'mt2', topic: '부업 자동화 점검', turn_index: 3, max_turns: 8, turns_left: 5,
+           status: 'stopped', meetingStopped: true }),
+
+    // 각자 비교 (일부 대기, 일부 완료)
+    item({ id: 'c1', age: 260, message: '[각자 비교] 주제: 우리집 장보기 앱 구조', source: 'gemini',
+           topic: '우리집 장보기 앱 구조', group_id: GID, group_kind: 'compare', formats: ['table'], reply: RICH }),
+    item({ id: 'c2', age: 258, message: '[각자 비교] 주제: 우리집 장보기 앱 구조', source: 'groq',
+           topic: '우리집 장보기 앱 구조', group_id: GID, group_kind: 'compare', status: 'pending' })
+  ];
+
+  function jsonResponse(obj, status) {
+    return Promise.resolve(new Response(JSON.stringify(obj), {
+      status: status || 200, headers: { 'Content-Type': 'application/json' }
+    }));
+  }
+
+  var realFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    var url = String(input).replace('https://preview.invalid', '');
+    if (url.indexOf('/api/') !== 0) return realFetch(input, init);
+    var publicItems = ITEMS.map(function (it) {
+      var copy = JSON.parse(JSON.stringify(it));
+      delete copy.__replyImage;
+      copy.has_reply_image = !!it.__replyImage || copy.has_reply_image;
+      copy.reply_image_data_url = null;
+      return copy;
+    });
+    if (url.indexOf('/api/muse-chat/feed') === 0) {
+      return jsonResponse({ ok: true, count: publicItems.length, items: publicItems, server_time: new Date().toISOString() });
+    }
+    var replyImage = url.match(/^\/api\/muse-chat\/reply-image\/(.+)$/);
+    if (replyImage) {
+      var found = ITEMS.filter(function (it) { return it.id === replyImage[1]; })[0];
+      return found && found.__replyImage
+        ? jsonResponse({ ok: true, id: found.id, reply_image_data_url: found.__replyImage })
+        : jsonResponse({ detail: 'item has no reply image' }, 404);
+    }
+    if (url.indexOf('/api/muse-chat/stop') === 0) {
+      var body = JSON.parse((init && init.body) || '{}');
+      var count = 0;
+      ITEMS.forEach(function (it) {
+        var hit = (body.meeting_id && it.meeting_id === body.meeting_id) ||
+                  (body.group_id && it.group_id === body.group_id) ||
+                  (body.item_id && it.id === body.item_id);
+        if (hit && it.status === 'pending') { it.status = 'stopped'; it.stopped = true; count += 1; }
+      });
+      return jsonResponse({ ok: true, count: count, stopped: [], already_answered: [], by: 'session' });
+    }
+    if (url.indexOf('/api/muse-chat/send-signal') === 0 || url.indexOf('/api/muse-chat/compare') === 0) {
+      var sent = JSON.parse((init && init.body) || '{}');
+      var created = item({
+        id: 'n' + (ITEMS.length + 1), age: 0, message: sent.message || '새 지시',
+        source: (sent.targets && sent.targets[0]) || sent.target || 'pickle', status: 'pending',
+        group_id: sent.targets ? 'grp-new' : null, group_kind: sent.targets ? (url.indexOf('/compare') > -1 ? 'compare' : 'multi') : null
+      });
+      ITEMS.push(created);
+      return jsonResponse({ ok: true, item: created, items: [created], by: 'session' });
+    }
+    if (url.indexOf('/api/health') === 0) {
+      return jsonResponse({ ok: true, gemini_configured: true, groq_configured: true, zai_configured: true });
+    }
+    return jsonResponse({ detail: 'not mocked: ' + url }, 404);
+  };
+
+  sessionStorage.setItem('ai-office-session', JSON.stringify({
+    token: 'preview-token', email: 'me@example.com', exp: Date.now() + 3600 * 1000
+  }));
+
+  function boot() {
+    fetch('index.html')
+      .then(function (res) { return res.text(); })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        document.body.appendChild(doc.getElementById('login-screen'));
+        document.body.appendChild(doc.getElementById('app-screen'));
+        var script = document.createElement('script');
+        script.src = 'app.js';
+        document.body.appendChild(script);
+      })
+      .catch(function (err) {
+        document.body.textContent = '미리보기 실패: ' + err.message;
+      });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

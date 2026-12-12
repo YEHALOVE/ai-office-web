@@ -1,5 +1,8 @@
 /* AI 비서실 대시보드 — 순수 자바스크립트, 빌드 없음.
  * 비밀키는 이 파일에 없습니다. RELAY_URL / GOOGLE_CLIENT_ID 만 config.js 에서 읽습니다.
+ *
+ * 화면은 하나입니다: 위에 대화 피드, 아래에 입력 영역.
+ * 입력 영역은 3단계로 나뉩니다 — ① 방식(질문·토론·비교) ② 대상/토론 설정 ③ 답변 형태.
  */
 (function () {
   'use strict';
@@ -14,9 +17,14 @@
   var TURN_CHOICES = [4, 6, 8, 20, 100];
   var TURN_MIN = 2;
   var TURN_MAX = 100;
-  // 회의 모드 · 출력 형태
+  // 작업 방식 3가지 · 회의 모드 · 출력 형태
+  var WORK_MODES = ['ask', 'meeting', 'compare'];
   var MEETING_MODES = ['discuss', 'execute'];
-  var FORMATS = ['text', 'table', 'code', 'svg', 'image'];
+  // 순서는 화면 칩 순서와 같다(💬 프롬프트는 코드 다음).
+  var FORMATS = ['text', 'table', 'code', 'prompt', 'svg', 'image'];
+  var FORMAT_NAMES = {
+    text: '텍스트', table: '표', code: '코드', prompt: '프롬프트', svg: '도해', image: '이미지'
+  };
   var AI_TARGETS = ['pickle', 'muse', 'gemini', 'groq', 'zai'];
   var AI_TARGET_NAMES = { pickle: '피클', muse: '뮤즈', gemini: '제미나이', groq: 'Groq', zai: 'Z.ai' };
   // 자동 회의는 켜져 있는 AI 멤버 수만큼 늘어난다 — 서버에 키가 없는 AI는 빠진다.
@@ -38,21 +46,22 @@
     token: '',
     email: '',
     items: [],
-    officeTarget: 'pickle',
-    roomMode: 'once',
+    // 💬 AI에게 질문 / 🤝 다자 자동 토론 / ⚔️ 각자 답변 비교
+    mode: 'ask',
+    // 질문에서 고른 AI(1개면 단독, 2개 이상이면 한 번에)
+    askTargets: ['pickle'],
+    // ⚔️ 각자 비교에서 고른 AI
+    compareTargets: ['gemini', 'groq', 'zai', 'muse', 'pickle'],
     meetingTurns: 4,
     // 💬 토론만 / ⚡ 실행까지
     meetingMode: 'discuss',
-    // 1회 질문에서 직접 고른 AI들
-    onceTargets: ['pickle'],
-    // ⚔️ 각자 비교에서 고른 AI들
-    compareTargets: ['gemini', 'groq', 'zai', 'muse', 'pickle'],
-    // 답변에 담을 출력 형태(텍스트만·표·코드·SVG·이미지)
+    // 답변에 담을 출력 형태(텍스트만·표·코드·프롬프트·도해·이미지)
     formats: ['text'],
-    compact: false,
-    activeTab: 'office',
+    // 화면에서 고른 첨부 이미지
+    attachment: null,
     timer: null,
     sending: false,
+    stopping: false,
     refreshing: false,
     booted: false,
     // 진행 중인 feed 요청(3초 폴링이 겹칠 때 중복 호출을 막는 in-flight 가드)
@@ -67,8 +76,6 @@
     replyImages: {},
     imagePending: {},
     imageFailed: {},
-    // 화면별로 고른 첨부 이미지
-    attachments: { office: null, room: null },
     // true=Groq 포함, false=서버에 GROQ_API_KEY 없음, null=아직 모름(포함으로 본다)
     groqOn: null,
     // true=제미나이 포함, false=GEMINI_API_KEY 없음, null=아직 모름
@@ -139,6 +146,11 @@
     return Number(item.max_turns || 1) >= 2;
   }
 
+  /** "🤝 다자 자동 토론 3/4" 처럼 짧게 */
+  function turnsText(item) {
+    return (item.turn_index || 1) + '/' + (item.max_turns || 1);
+  }
+
   /** "[자동 회의 1/4] 주제: ..." 머리말을 떼고 주제 원문만 남긴다. */
   function stripHeader(text) {
     return String(text || '').replace(/^\[자동 회의\s*\d+\s*\/\s*\d+\]\s*주제\s*:\s*/, '').trim();
@@ -147,6 +159,10 @@
   function oneLine(text, limit) {
     var body = String(text || '').replace(/\s+/g, ' ').trim();
     return body.length > limit ? body.slice(0, limit) + '…' : body;
+  }
+
+  function formatNames(list) {
+    return (list || []).map(function (name) { return FORMAT_NAMES[name] || name; }).join(' · ');
   }
 
   // ------------------------------------------------------- rich rendering
@@ -372,16 +388,26 @@
     });
   }
 
-  function codeCard(lang, code) {
-    var card = node('div', 'code-card');
+  /** ```프롬프트 블록인지 — 프롬프트 출력 형태에서는 text/markdown 블록도 붙여넣기용으로 본다. */
+  function isPromptBlock(lang, promptMode) {
+    var name = String(lang || '').toLowerCase();
+    if (name === 'prompt') return true;
+    if (!promptMode) return false;
+    return name === '' || name === 'text' || name === 'markdown' || name === 'md';
+  }
+
+  function codeCard(lang, code, promptMode) {
+    var prompt = isPromptBlock(lang, promptMode);
+    var card = node('div', 'code-card' + (prompt ? ' prompt-card' : ''));
     var head = node('div', 'code-head');
-    head.appendChild(node('span', 'code-lang', lang || 'code'));
-    var copy = node('button', 'copy-btn', '복사');
+    head.appendChild(node('span', 'code-lang', prompt ? '💬 프롬프트 · 복사해 붙여넣으세요' : (lang || 'code')));
+    var copy = node('button', 'copy-btn', '📋 복사');
     copy.type = 'button';
+    copy.setAttribute('aria-label', prompt ? '프롬프트 복사' : '코드 복사');
     copy.addEventListener('click', function () {
       copyText(code).then(function () {
-        copy.textContent = '복사됨';
-        setTimeout(function () { copy.textContent = '복사'; }, 1400);
+        copy.textContent = '✓ 복사됨';
+        setTimeout(function () { copy.textContent = '📋 복사'; }, 1400);
       }).catch(function () { toast('복사하지 못했어요'); });
     });
     head.appendChild(copy);
@@ -409,15 +435,18 @@
     return card;
   }
 
-  function renderRich(container, text) {
+  function renderRich(container, text, formats) {
+    var promptMode = (formats || []).indexOf('prompt') > -1;
     splitFences(text).forEach(function (block) {
       if (block.code !== undefined) {
-        container.appendChild(codeCard(block.lang, block.code));
+        container.appendChild(codeCard(block.lang, block.code, promptMode));
       } else if (block.text && block.text.trim()) {
         renderTextBlocks(container, block.text);
       }
     });
   }
+
+
 
   // ------------------------------------------------------------ session
   function loadSession() {
@@ -557,11 +586,12 @@
   }
 
   // ----------------------------------------------------------- app boot
+
   function enterApp() {
     el.login.classList.add('hidden');
     el.app.classList.remove('hidden');
     el.email.textContent = state.email;
-    (state.activeTab === 'room' ? el.roomInput : el.officeInput).focus({ preventScroll: true });
+    if (el.input) el.input.focus({ preventScroll: true });
     sync(true, true);
     loadHealth();
     restartPolling();
@@ -577,7 +607,7 @@
         state.groqOn = Boolean(data.groq_configured);
         state.zaiOn = Boolean(data.zai_configured);
         state.geminiOn = Boolean(data.gemini_configured);
-        updatePlaceholders();
+        updateCompose();
         return true;
       })
       .catch(function () { return false; /* 상태를 못 읽으면 지금 안내를 그대로 둔다 */ });
@@ -591,18 +621,6 @@
     state.timer = setInterval(function () { sync(true); }, POLL_MS);
   }
 
-  function switchTab(tab) {
-    state.activeTab = tab;
-    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (node) {
-      var active = node.getAttribute('data-tab') === tab;
-      node.classList.toggle('active', active);
-      node.setAttribute('aria-selected', active ? 'true' : 'false');
-    });
-    el.tabOffice.classList.toggle('hidden', tab !== 'office');
-    el.tabRoom.classList.toggle('hidden', tab !== 'room');
-    render();
-    restartPolling();
-  }
 
   // --------------------------------------------------------------- sync
   function two(n) {
@@ -700,7 +718,7 @@
     return created;
   }
 
-  function bubbleRow(kind, text, chip, speaker, item, rich) {
+  function bubbleRow(kind, text, chip, speaker, item, rich, formats) {
     var row = node('div', 'row ' + kind);
     var bubble = node('div', 'bubble');
     if (item && item.has_image) bubble.appendChild(bubbleImage(item, 'user'));
@@ -708,7 +726,7 @@
     if (text) {
       if (rich) {
         bubble.classList.add('rich');
-        renderRich(bubble, text);
+        renderRich(bubble, text, formats);
       } else {
         bubble.appendChild(document.createTextNode(text));
       }
@@ -815,32 +833,97 @@
     el.lightboxImg.removeAttribute('src');
   }
 
-  function badgeLine(text) {
-    return node('div', 'badge-line', text);
+  // ------------------------------------------------------ 상태 배지 · 중단
+  function badgeLine(text, extraClass) {
+    return node('div', 'badge-line' + (extraClass ? ' ' + extraClass : ''), text);
   }
 
-  function statusLine(text) {
+  /** 대기 중 안내 + 그 자리에서 바로 중단 버튼 */
+  function statusLine(text, item) {
     var line = node('div', 'status-line');
     line.appendChild(node('span', 'dot'));
-    line.appendChild(document.createTextNode(text));
+    line.appendChild(node('span', 'status-text', text));
+    var target = stopTargetFor(item);
+    if (target) line.appendChild(stopButton(target, '⏹️ 중단'));
     return line;
   }
 
+  /** 이 항목을 멈출 때 서버에 보낼 대상 — 회의 > 묶음 > 항목 순. */
+  function stopTargetFor(item) {
+    if (!item) return null;
+    if (item.meeting_id) return { meeting_id: item.meeting_id };
+    if (item.group_id) return { group_id: item.group_id };
+    if (item.id) return { item_id: item.id };
+    return null;
+  }
+
+  function stopButton(target, label) {
+    var button = node('button', 'stop-btn', label || '⏹️ 중단');
+    button.type = 'button';
+    button.title = '이 대화를 지금 멈춥니다(이미 받은 답변은 그대로 남아요)';
+    button.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      stopConversation(target);
+    });
+    return button;
+  }
+
+  /** 진행 중인 대화를 서버에서 멈추고 화면을 새로 맞춘다. */
+  function stopConversation(target) {
+    if (!target || state.stopping) return;
+    state.stopping = true;
+    setStopping(true);
+    api('/api/muse-chat/stop', { method: 'POST', body: target })
+      .then(function (data) {
+        toast(data && data.count ? '중단했어요 · ' + data.count + '건' : '이미 끝난 대화예요');
+        state.imageFailed = {};
+        return sync(true, true);
+      })
+      .catch(function (err) {
+        if (err.code !== 'unauthorized') toast('중단하지 못했어요: ' + err.message);
+      })
+      .then(function () {
+        state.stopping = false;
+        setStopping(false);
+      });
+  }
+
+  function setStopping(on) {
+    Array.prototype.forEach.call(document.querySelectorAll('.stop-btn'), function (btn) {
+      btn.disabled = on;
+      btn.classList.toggle('busy', on);
+    });
+  }
+
+  // ------------------------------------------------------------- 피드
+  /** 사용자 말풍선 옆 짧은 칩 — 무슨 방식이었는지 */
   function modeChipText(item) {
-    if (!isMeeting(item)) return '';
-    return (item.mode === 'execute' ? '⚡ 실행까지' : '💬 토론만') +
-      ' · 회의 ' + item.turn_index + '/' + item.max_turns;
+    if (isMeeting(item)) {
+      return (item.mode === 'execute' ? '⚡ 실행까지' : '💬 토론만') + ' ' + turnsText(item);
+    }
+    return '';
   }
 
   /** 같은 요청으로 묶인 여러 AI의 결과(각자 비교 · 함께 지시)를 한 카드 안에 나란히 보여 준다. */
   function buildGroup(items) {
     var first = items[0] || {};
     var compare = first.group_kind === 'compare';
+    var pendingCount = items.filter(function (it) { return it.status === 'pending'; }).length;
+    var stoppedCount = items.filter(function (it) { return it.status === 'stopped'; }).length;
     var block = node('div', 'group-block ' + (compare ? 'compare' : 'multi'));
     var head = node('div', 'group-head');
-    head.appendChild(node('span', 'group-title', compare ? '⚔️ 각자 비교' : '🎯 함께 지시'));
-    head.appendChild(node('span', 'group-topic', oneLine(stripCompareHeader(first.topic || first.message || ''), 40)));
-    head.appendChild(node('span', 'group-count', items.length + '개 AI'));
+    var titleRow = node('div', 'group-title-row');
+    titleRow.appendChild(node('span', 'group-title', compare ? '⚔️ 각자 답변 비교' : '🎯 AI에게 함께 질문'));
+    titleRow.appendChild(node('span', 'group-count', items.length + '개 AI'));
+    if (pendingCount) titleRow.appendChild(stopButton(stopTargetFor(first), '⏹️ 중단'));
+    head.appendChild(titleRow);
+    var topicRow = node('div', 'group-topic-row');
+    topicRow.appendChild(node('span', 'group-topic', oneLine(stripCompareHeader(first.topic || first.message || ''), 60)));
+    var stateChip = node('span', 'group-state-summary ' + (pendingCount ? 'wait' : (stoppedCount === items.length ? 'stopped' : 'done')),
+      pendingCount ? pendingCount + '개 답변 대기' : (stoppedCount === items.length ? '중단됨' : '모두 완료'));
+    topicRow.appendChild(stateChip);
+    head.appendChild(topicRow);
     block.appendChild(head);
 
     var grid = node('div', 'group-grid');
@@ -848,13 +931,16 @@
       var card = node('div', 'group-card ' + agentClass(item.source));
       var nameRow = node('div', 'group-name-row');
       nameRow.appendChild(node('span', 'group-name', speakerName(item.source)));
-      nameRow.appendChild(node('span', 'group-state ' + (item.status === 'done' ? 'done' : 'wait'),
-        item.status === 'done' ? '완료' : '기다리는 중'));
+      var state = item.status === 'done' ? 'done' : (item.status === 'stopped' ? 'stopped' : 'wait');
+      var stateText = state === 'done' ? '✓ 완료' : (state === 'stopped' ? '⏹ 중단됨' : '⏳ 대기 중');
+      nameRow.appendChild(node('span', 'group-state ' + state, stateText));
       card.appendChild(nameRow);
       if (item.reply) {
         var body = node('div', 'group-body');
-        renderRich(body, item.reply);
+        renderRich(body, item.reply, item.output_formats);
         card.appendChild(body);
+      } else if (state === 'stopped') {
+        card.appendChild(node('div', 'group-wait stopped', '사용자에 의해 중단됨'));
       } else {
         card.appendChild(node('div', 'group-wait', '답변을 기다려요…'));
       }
@@ -869,78 +955,121 @@
   function stripCompareHeader(text) {
     return String(text || '')
       .replace(/^\[각자 비교\]\s*주제\s*:\s*/, '')
+      .replace(/^\[자동 회의\s*\d+\s*\/\s*\d+\]\s*주제\s*:\s*/, '')
       .split('\n')[0]
       .trim();
   }
 
-  function buildItem(item, compact) {
+  function buildItem(item) {
     var frag = document.createDocumentFragment();
     var meeting = isMeeting(item);
-    var turnChip = modeChipText(item);
 
     if (item.origin === 'user') {
-      frag.appendChild(bubbleRow('me', stripHeader(item.message), turnChip, '', item));
-      if (item.status === 'pending' && !compact) {
-        frag.appendChild(statusLine('다음 답변을 기다려요 · ' + speakerName(item.source)));
-      }
-    } else if (meeting && !compact) {
-      var modeText = item.mode === 'execute' ? '⚡ 실행까지' : '💬 토론만';
-      frag.appendChild(badgeLine(modeText + ' 회의 ' + item.turn_index + '/' + item.max_turns +
-        ' · ' + speakerName(item.source) + '에게 전달 중'));
-      if (item.status === 'pending') {
-        frag.appendChild(statusLine('다음 답변을 기다려요 · ' + speakerName(item.source)));
-      }
+      frag.appendChild(bubbleRow('me', stripHeader(item.message), modeChipText(item), '', item));
+    } else if (meeting) {
+      frag.appendChild(badgeLine(
+        '🤝 다자 자동 토론 ' + turnsText(item) +
+        ' · ' + speakerName(item.source) +
+        (item.mode === 'execute' ? ' · ⚡ 실행까지' : ''),
+        'meeting'
+      ));
     }
 
     if (item.reply) {
-      var runningChip = '';
+      var replyChip = '';
       if (meeting && item.mode === 'execute' && item.source === 'pickle' &&
           Number(item.turn_index) >= Number(item.max_turns)) {
-        runningChip = '⚡ 실행 모드';
+        replyChip = '⚡ 실행 모드';
+      } else if (meeting && item.source === 'pickle' &&
+          Number(item.turn_index) >= Number(item.max_turns)) {
+        replyChip = '🧾 정리';
       }
       frag.appendChild(bubbleRow(
-        'agent ' + agentClass(item.source), item.reply, runningChip, speakerName(item.source), item, true
+        'agent ' + agentClass(item.source), item.reply, replyChip,
+        speakerName(item.source), item, true, item.output_formats
+      ));
+    }
+
+    if (item.status === 'stopped') {
+      frag.appendChild(badgeLine(
+        '⏹️ 사용자에 의해 중단됨' + (meeting ? ' · ' + turnsText(item) : ''), 'stopped'
+      ));
+    } else if (item.status === 'pending') {
+      frag.appendChild(statusLine(
+        (meeting && item.origin !== 'user' ? '이어서 답하는 중 · ' : '답변을 기다려요 · ') +
+        speakerName(item.source) + (meeting ? ' (' + turnsText(item) + ')' : ''),
+        item
       ));
     }
     return frag;
   }
 
-  function emptyState(which) {
-    var box = node('div', 'feed-empty');
-    if (which === 'room') {
-      if (state.roomMode === 'meeting') {
-        box.innerHTML = '아직 회의가 없어요.<br>주제를 적으면 ' + meetingMembers() + '로 토론해요.<br>' +
-          firstSpeakerName() + '부터 빠른 AI들이 먼저 토론하고, 마지막 턴은 피클이 전체를 정리해요.' +
-          (state.meetingMode === 'execute' ? '<br>⚡ 실행까지 — 마지막 피클 턴이 실제 실행으로 이어가요.' : '');
-      } else if (state.roomMode === 'compare') {
-        box.innerHTML = '아직 비교한 과제가 없어요.<br>같은 주제를 여러 AI가 서로의 답을 보지 않고 각자 만들어요.<br>' +
-          '아래에서 AI를 고르고 과제를 적어 주세요.';
-      } else {
-        box.innerHTML = '아직 대화가 없어요.<br>위에서 AI를 고르고 한 가지만 물어보세요.<br>' +
-          '2개 이상 고르면 각자 답을 한 번에 받아요.';
+  /** 지금 진행 중(대기)인 대화 묶음 — 회의·묶음·단건 순으로 묶는다. */
+  function liveEntries() {
+    var entries = [];
+    var byKey = {};
+    state.items.forEach(function (item) {
+      if (item.status !== 'pending') return;
+      var key = item.meeting_id ? 'm:' + item.meeting_id
+        : (item.group_id ? 'g:' + item.group_id : 'i:' + item.id);
+      if (!byKey[key]) {
+        byKey[key] = { key: key, items: [], target: stopTargetFor(item) };
+        entries.push(byKey[key]);
       }
-    } else {
-      box.innerHTML = '아직 지시가 없어요.<br>대상을 고르고 한 가지만 적어 주세요.';
+      byKey[key].items.push(item);
+    });
+    return entries;
+  }
+
+  /** 피드 위 상태 바 — 진행 중인 대화가 있을 때만 선명하게 보여 주고 바로 중단한다. */
+  function renderLiveBar() {
+    if (!el.liveBar) return;
+    var entries = liveEntries();
+    el.liveBar.innerHTML = '';
+    el.liveBar.classList.toggle('hidden', !entries.length);
+    if (!entries.length) return;
+    entries.slice(0, 3).forEach(function (entry) {
+      var first = entry.items[0];
+      var row = node('div', 'live-row');
+      row.appendChild(node('span', 'live-dot'));
+      var text = '';
+      var icon = '💬';
+      if (first.meeting_id) {
+        icon = '🤝';
+        text = '다자 자동 토론 ' + turnsText(first) + ' 진행 중 · ' + speakerName(first.source) + ' 답하는 중';
+      } else if (first.group_id) {
+        icon = first.group_kind === 'compare' ? '⚔️' : '🎯';
+        text = (first.group_kind === 'compare' ? '각자 답변 비교' : 'AI에게 함께 질문') +
+          ' · ' + entry.items.length + '개 AI 답변 대기';
+      } else {
+        text = speakerName(first.source) + ' 답변 대기';
+      }
+      row.appendChild(node('span', 'live-text', icon + ' ' + text));
+      row.appendChild(stopButton(entry.target, '⏹️ 중단'));
+      el.liveBar.appendChild(row);
+    });
+    if (entries.length > 3) {
+      el.liveBar.appendChild(node('div', 'live-more', '그 밖에 ' + (entries.length - 3) + '건 더 진행 중이에요'));
     }
+  }
+
+  function emptyState() {
+    var box = node('div', 'feed-empty');
+    box.innerHTML =
+      '아직 대화가 없어요.<br>' +
+      '아래에서 <strong>방식</strong>을 고르고 한 가지만 적어 주세요.<br>' +
+      '<span class="empty-modes">💬 한 AI에게 질문 · 🤝 여러 AI 토론 · ⚔️ AI별 답변 비교</span>';
     return box;
   }
 
-  function renderInto(container, which) {
+  function renderFeed() {
+    var container = el.feed;
     if (!container) return;
     var stick = container.scrollHeight - container.scrollTop - container.clientHeight < 60;
     container.innerHTML = '';
-    var compact = which === 'room' && state.compact;
     var items = state.items.slice();
-    if (which === 'office') {
-      // 비서실 지시 탭은 사용자가 낸 지시와 그 회의 답글을 보여 준다. 단, 여러 AI에
-      // 한 번에 보낸 묶음(각자 비교·함께 지시)은 채팅방에서 한 카드로 본다.
-      items = items.filter(function (item) {
-        if (item.group_id) return false;
-        return item.origin === 'user' || isMeeting(item);
-      });
-    }
     if (!items.length) {
-      container.appendChild(emptyState(which));
+      container.appendChild(emptyState());
       return;
     }
     // 같은 group_id(각자 비교·함께 지시)는 한 카드로 모아 보여 준다
@@ -958,15 +1087,16 @@
         container.appendChild(buildGroup(groups[item.group_id]));
         return;
       }
-      container.appendChild(buildItem(item, compact));
+      container.appendChild(buildItem(item));
     });
     if (stick) container.scrollTop = container.scrollHeight;
   }
 
   function render() {
-    renderInto(el.officeFeed, 'office');
-    renderInto(el.roomFeed, 'room');
-    updatePlaceholders();
+    renderFeed();
+    renderLiveBar();
+    updateCompose();
+    loadBubbleImages();
   }
 
   // ----------------------------------------------------------- compose UI
@@ -991,7 +1121,6 @@
     try { sessionStorage.setItem(TURNS_KEY, String(state.meetingTurns)); } catch (err) { /* ignore */ }
   }
 
-  // ------------------------------------------------------ 회의 모드 · 출력 형태
   function normalizeFormats(list) {
     var picked = [];
     (list || []).forEach(function (name) {
@@ -1005,11 +1134,11 @@
     try {
       var raw = JSON.parse(sessionStorage.getItem(SETTINGS_KEY) || 'null');
       if (!raw || typeof raw !== 'object') return;
+      if (WORK_MODES.indexOf(raw.mode) > -1) state.mode = raw.mode;
       if (MEETING_MODES.indexOf(raw.meetingMode) > -1) state.meetingMode = raw.meetingMode;
-      if (['once', 'meeting', 'compare'].indexOf(raw.roomMode) > -1) state.roomMode = raw.roomMode;
-      if (Array.isArray(raw.onceTargets)) {
-        var once = raw.onceTargets.filter(function (name) { return AI_TARGETS.indexOf(name) > -1; });
-        if (once.length) state.onceTargets = once;
+      if (Array.isArray(raw.askTargets)) {
+        var ask = raw.askTargets.filter(function (name) { return AI_TARGETS.indexOf(name) > -1; });
+        if (ask.length) state.askTargets = ask;
       }
       if (Array.isArray(raw.compareTargets)) {
         var many = raw.compareTargets.filter(function (name) { return AI_TARGETS.indexOf(name) > -1; });
@@ -1022,9 +1151,9 @@
   function saveSettings() {
     try {
       sessionStorage.setItem(SETTINGS_KEY, JSON.stringify({
+        mode: state.mode,
         meetingMode: state.meetingMode,
-        roomMode: state.roomMode,
-        onceTargets: state.onceTargets,
+        askTargets: state.askTargets,
         compareTargets: state.compareTargets,
         formats: state.formats
       }));
@@ -1039,41 +1168,67 @@
     return (list || []).map(function (name) { return AI_TARGET_NAMES[name] || name; }).join(' · ');
   }
 
+  /** 지금 방식에서 고르는 AI 목록 */
   function currentPick() {
-    return state.roomMode === 'compare' ? state.compareTargets : state.onceTargets;
+    return state.mode === 'compare' ? state.compareTargets : state.askTargets;
   }
 
-  function paintFormats(container) {
-    if (!container) return;
-    Array.prototype.forEach.call(container.querySelectorAll('[data-format]'), function (btn) {
-      btn.classList.toggle('active', state.formats.indexOf(btn.getAttribute('data-format')) > -1);
+  function paintFormats() {
+    if (!el.formats) return;
+    Array.prototype.forEach.call(el.formats.querySelectorAll('[data-format]'), function (btn) {
+      var on = state.formats.indexOf(btn.getAttribute('data-format')) > -1;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
 
   function paintAiPick() {
-    if (!el.roomAiPick) return;
+    if (!el.aiPick) return;
     var list = currentPick();
-    Array.prototype.forEach.call(el.roomAiPick.querySelectorAll('[data-ai]'), function (btn) {
-      btn.classList.toggle('active', list.indexOf(btn.getAttribute('data-ai')) > -1);
+    Array.prototype.forEach.call(el.aiPick.querySelectorAll('[data-ai]'), function (btn) {
+      var on = list.indexOf(btn.getAttribute('data-ai')) > -1;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function paintMode() {
+    if (!el.modeCards) return;
+    Array.prototype.forEach.call(el.modeCards.querySelectorAll('[data-work-mode]'), function (btn) {
+      var on = btn.getAttribute('data-work-mode') === state.mode;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
 
   function paintMeetingMode() {
-    [el.officeMeetingMode, el.roomMeetingMode].forEach(function (container) {
-      if (!container) return;
-      Array.prototype.forEach.call(container.querySelectorAll('[data-meeting-mode]'), function (btn) {
-        btn.classList.toggle('active', btn.getAttribute('data-meeting-mode') === state.meetingMode);
-      });
+    if (!el.meetingMode) return;
+    Array.prototype.forEach.call(el.meetingMode.querySelectorAll('[data-meeting-mode]'), function (btn) {
+      var on = btn.getAttribute('data-meeting-mode') === state.meetingMode;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
 
-  /** 회의 모드 바뀜 — 두 탭의 토글과 문구를 함께 맞춘다. */
-  function setMeetingMode(mode) {
-    if (MEETING_MODES.indexOf(mode) < 0) return;
-    state.meetingMode = mode;
+  /** 턴 알약 5개와 직접 입력칸을 현재 회의 턴 수에 맞춘다. */
+  function paintTurns() {
+    if (!el.turns) return;
+    var active = String(state.meetingTurns);
+    Array.prototype.forEach.call(el.turns.querySelectorAll('[data-turns]'), function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-turns') === active);
+    });
+    var custom = el.turns.querySelector('.turns-input');
+    if (custom && document.activeElement !== custom) {
+      custom.value = TURN_CHOICES.indexOf(state.meetingTurns) > -1 ? '' : String(state.meetingTurns);
+    }
+  }
+
+  /** 방식이 바뀌면 필요한 옵션만 보여 준다. */
+  function setMode(mode) {
+    if (WORK_MODES.indexOf(mode) < 0) return;
+    state.mode = mode;
     saveSettings();
-    updatePlaceholders();
-    render();
+    updateCompose();
   }
 
   /** 출력 형태 칩 — 텍스트만은 단독, 다른 형식을 고르면 텍스트는 빠진다. */
@@ -1089,184 +1244,146 @@
       state.formats = normalizeFormats(next);
     }
     saveSettings();
-    paintFormats(el.officeFormats);
-    paintFormats(el.roomFormats);
-    updatePlaceholders();
+    paintFormats();
+    updateCompose();
   }
 
-  /** AI 칩 하나를 켜고 끔(1회 질문은 1개 이상, 각자 비교는 2개 이상을 지킨다). */
+  /** AI 칩 하나를 켜고 끔(질문은 1개 이상, 각자 비교는 2개 이상을 지킨다). */
   function toggleAiTarget(name) {
     if (AI_TARGETS.indexOf(name) < 0) return;
     var list = currentPick().slice();
     var at = list.indexOf(name);
     if (at > -1) {
-      var floor = state.roomMode === 'compare' ? 2 : 1;
+      var floor = state.mode === 'compare' ? 2 : 1;
       if (list.length <= floor) {
-        toast(state.roomMode === 'compare' ? '비교하려면 AI를 2개 이상 골라 주세요.' : 'AI를 하나 이상 골라 주세요.');
+        toast(state.mode === 'compare' ? '비교하려면 AI를 2개 이상 골라 주세요.' : 'AI를 하나 이상 골라 주세요.');
         return;
       }
       list.splice(at, 1);
     } else {
       list.push(name);
     }
-    if (state.roomMode === 'compare') state.compareTargets = list;
-    else state.onceTargets = list;
+    if (state.mode === 'compare') state.compareTargets = list;
+    else state.askTargets = list;
     saveSettings();
     paintAiPick();
-    updatePlaceholders();
+    updateCompose();
   }
 
-  /** 회의 구성원·순서 안내 문구 (구성원 이름은 안내 뱃지가 보여 준다) */
-  function meetingChain() {
-    return meetingMembersList().length + '자 토론';
-  }
+  /** 방식에 맞춰 문구·버튼 이름·보이는 옵션을 맞춘다. */
+  function updateCompose() {
+    var mode = state.mode;
+    if (el.modeCards) paintMode();
+    if (el.pickBlock) el.pickBlock.classList.toggle('hidden', mode === 'meeting');
+    if (el.meetingBlock) el.meetingBlock.classList.toggle('hidden', mode !== 'meeting');
+    paintAiPick();
+    paintTurns();
+    paintFormats();
+    paintMeetingMode();
 
-  function paintPills(container, activeValue) {
-    Array.prototype.forEach.call(container.querySelectorAll('[data-target],[data-turns],[data-mode]'), function (node2) {
-      var value = node2.getAttribute('data-target') || node2.getAttribute('data-turns') || node2.getAttribute('data-mode');
-      node2.classList.toggle('active', String(value) === String(activeValue));
-    });
-  }
-
-  /** 턴 알약 5개와 직접 입력칸을 현재 회의 턴 수에 맞춘다. */
-  function paintTurns(container) {
-    if (!container) return;
-    var active = String(state.meetingTurns);
-    Array.prototype.forEach.call(container.querySelectorAll('[data-turns]'), function (node2) {
-      node2.classList.toggle('active', node2.getAttribute('data-turns') === active);
-    });
-    var custom = container.querySelector('.turns-input');
-    if (custom && document.activeElement !== custom) {
-      custom.value = TURN_CHOICES.indexOf(state.meetingTurns) > -1 ? '' : String(state.meetingTurns);
+    if (el.pickTitle) {
+      el.pickTitle.textContent = mode === 'compare' ? 'AI별로 답을 비교할 AI' : '누구에게 물어볼까요?';
+    }
+    if (el.pickHint) {
+      el.pickHint.textContent = mode === 'compare'
+        ? '2개 이상 · 서로의 답을 보지 않고 각자 답해요'
+        : '여러 개 고르면 한 번에 답해요';
+    }
+    if (el.meetingHelp) {
+      el.meetingHelp.textContent = state.meetingMode === 'execute'
+        ? '⚡ 실행까지 — 토론 결론을 실제 실행까지 이어가요.'
+        : '💬 토론만 — 토론하고 마지막에 결론만 정리해요.';
+    }
+    if (el.members) el.members.textContent = meetingMembers();
+    if (el.send) {
+      el.send.textContent = mode === 'meeting' ? '토론 시작' : (mode === 'compare' ? '비교 시작' : '질문 보내기');
+    }
+    if (el.input) {
+      if (mode === 'meeting') {
+        el.input.placeholder = state.meetingTurns + '턴 회의 주제를 적어 주세요 · ' +
+          firstSpeakerName() + '부터, 마지막은 피클이 정리';
+      } else if (mode === 'compare') {
+        el.input.placeholder = '같은 질문을 여러 AI가 각자 풀어요 · ' + pickNames(state.compareTargets);
+      } else {
+        el.input.placeholder = pickNames(state.askTargets) + '에게 한 가지만 적어 주세요';
+      }
+    }
+    if (el.hint) {
+      if (mode === 'meeting') {
+        el.hint.textContent = state.meetingTurns + '턴 · ' + meetingModeText() + ' · ' + meetingMembersList().length + '자';
+      } else if (mode === 'compare') {
+        el.hint.textContent = '⚔️ ' + state.compareTargets.length + '개 AI가 각자 만들고 나란히 비교해요';
+      } else if (state.askTargets.length > 1) {
+        el.hint.textContent = state.askTargets.length + '개 AI에게 한 번에 물어요';
+      } else if (state.askTargets[0] === 'pickle') {
+        el.hint.textContent = '피클이 5분 안에 확인해요';
+      } else if (state.askTargets[0] === 'muse') {
+        el.hint.textContent = '뮤즈가 60초마다 확인해요';
+      } else {
+        el.hint.textContent = pickNames(state.askTargets) + '는 바로 답해요';
+      }
     }
   }
 
+  /** 턴 알약·직접 입력 이벤트 */
+  function wireTurns() {
+    if (!el.turns) return;
+    el.turns.addEventListener('click', function (event) {
+      var pill = event.target.closest('[data-turns]');
+      if (!pill) return;
+      writeTurns(parseInt(pill.getAttribute('data-turns'), 10));
+      updateCompose();
+    });
+    ['input', 'change'].forEach(function (type) {
+      el.turns.addEventListener(type, function (event) {
+        if (!event.target.classList || !event.target.classList.contains('turns-input')) return;
+        applyCustomTurns(type === 'change');
+      });
+    });
+    el.turns.addEventListener('blur', function (event) {
+      if (event.target.classList && event.target.classList.contains('turns-input')) {
+        applyCustomTurns(true);
+      }
+    }, true);
+  }
+
   /** 직접 입력칸 값을 반영한다. commit=false면 범위 안의 값만 바로 적용한다. */
-  function applyCustomTurns(container, commit) {
-    var custom = container.querySelector('.turns-input');
+  function applyCustomTurns(commit) {
+    var custom = el.turns && el.turns.querySelector('.turns-input');
     if (!custom) return;
     var raw = String(custom.value || '').trim();
     if (!raw) {
-      if (commit) { writeTurns(4); paintTurns(container); updatePlaceholders(); }
+      if (commit) { writeTurns(4); paintTurns(); updateCompose(); }
       return;
     }
     var parsed = parseInt(raw, 10);
     if (isFinite(parsed) && parsed >= TURN_MIN && parsed <= TURN_MAX) {
       writeTurns(parsed);
-      updatePlaceholders();
+      updateCompose();
       return;
     }
-    if (commit) { writeTurns(parsed); paintTurns(container); updatePlaceholders(); }
-  }
-
-  /** 턴 알약·직접 입력 이벤트 (비서실 지시 탭과 채팅방 공통). */
-  function wireTurns(container) {
-    if (!container) return;
-    container.addEventListener('click', function (event) {
-      var pill = event.target.closest('[data-turns]');
-      if (!pill) return;
-      writeTurns(parseInt(pill.getAttribute('data-turns'), 10));
-      updatePlaceholders();
-    });
-    ['input', 'change'].forEach(function (type) {
-      container.addEventListener(type, function (event) {
-        if (!event.target.classList || !event.target.classList.contains('turns-input')) return;
-        applyCustomTurns(container, type === 'change');
-      });
-    });
-    container.addEventListener('blur', function (event) {
-      if (event.target.classList && event.target.classList.contains('turns-input')) {
-        applyCustomTurns(container, true);
-      }
-    }, true);
-  }
-
-  function updatePlaceholders() {
-    var officeMeeting = state.officeTarget === 'meeting';
-    el.officeTurns.classList.toggle('hidden', !officeMeeting);
-    if (el.officeMeetingMode) el.officeMeetingMode.classList.toggle('hidden', !officeMeeting);
-    paintTurns(el.officeTurns);
-    paintFormats(el.officeFormats);
-
-    if (officeMeeting) {
-      el.officeInput.placeholder = state.meetingTurns + '턴 회의 주제를 입력하세요 · ' +
-        firstSpeakerName() + '부터, 마지막은 피클이 정리해요';
-      el.officeHint.textContent = state.meetingTurns + '턴 회의 · ' + meetingModeText() +
-        ' · ' + meetingChain();
-    } else if (state.officeTarget === 'muse') {
-      el.officeInput.placeholder = '메타 뮤즈에게 한 가지만 물어보세요';
-      el.officeHint.textContent = '뮤즈가 60초마다 확인해요';
-    } else if (state.officeTarget === 'gemini') {
-      el.officeInput.placeholder = '제미나이에게 한 가지만 물어보세요';
-      el.officeHint.textContent = '제미나이는 바로 답해요 (수 초)';
-    } else if (state.officeTarget === 'groq') {
-      el.officeInput.placeholder = 'Groq에게 한 가지만 물어보세요';
-      el.officeHint.textContent = 'Groq은 바로 답해요 (1~2초)';
-    } else if (state.officeTarget === 'zai') {
-      el.officeInput.placeholder = 'Z.ai에게 한 가지만 물어보세요';
-      el.officeHint.textContent = 'Z.ai(GLM)는 바로 답해요 (1~3초)';
-    } else {
-      el.officeInput.placeholder = '피클 AI에게 한 가지만 물어보세요';
-      el.officeHint.textContent = '피클이 5분 안에 확인해요';
-    }
-
-    var roomMeeting = state.roomMode === 'meeting';
-    var roomCompare = state.roomMode === 'compare';
-    el.roomTurns.classList.toggle('hidden', !roomMeeting);
-    if (el.roomMeetingMode) el.roomMeetingMode.classList.toggle('hidden', !roomMeeting);
-    if (el.roomAiPick) el.roomAiPick.classList.toggle('hidden', roomMeeting);
-    paintTurns(el.roomTurns);
-    paintFormats(el.roomFormats);
-    paintPills(el.officeTargets, state.officeTarget);
-    paintPills(el.roomMode, state.roomMode);
-    paintAiPick();
-    paintMeetingMode();
-
-    if (roomMeeting) {
-      el.roomInput.placeholder = state.meetingTurns + '턴 회의 주제를 입력하세요 · ' +
-        firstSpeakerName() + '부터, 마지막은 피클이 정리해요';
-      el.roomHint.textContent = state.meetingTurns + '턴 회의 · ' + meetingModeText() +
-        ' · ' + meetingChain() + ' (최대 100턴)';
-    } else if (roomCompare) {
-      el.roomInput.placeholder = '같은 과제를 여러 AI가 각자 만듭니다 · ' + pickNames(state.compareTargets);
-      el.roomHint.textContent = '⚔️ 각자 비교 · ' + state.compareTargets.length +
-        '개 AI가 서로의 답을 보지 않고 각자 결과물을 만들어요';
-    } else {
-      el.roomInput.placeholder = '고른 AI에게 한 가지만 물어보세요';
-      el.roomHint.textContent = '1회 질문 · ' + pickNames(state.onceTargets) +
-        (state.onceTargets.length > 1 ? '에게 한 번에' : '이 5분 안에 확인해요');
-    }
-
-    el.officeMembers.textContent = '💎 ' + meetingMembers();
-    el.roomMembers.textContent = '💎 ' + meetingMembers();
-    el.officeMembers.classList.toggle('hidden', !officeMeeting);
-    el.roomMembers.classList.toggle('hidden', !roomMeeting);
-    el.btnTidy.classList.toggle('off', state.compact);
-    el.btnUndo.classList.toggle('off', !state.compact);
+    if (commit) { writeTurns(parsed); paintTurns(); updateCompose(); }
   }
 
   // ------------------------------------------------------- 이미지 첨부
-  function setAttachPreview(which, att) {
-    var preview = el[which + 'AttachPreview'];
-    var thumb = el[which + 'AttachThumb'];
-    var name = el[which + 'AttachName'];
+  function setAttachPreview(att) {
+    var preview = el.attachPreview;
     if (!preview) return;
     if (!att) {
       preview.classList.add('hidden');
-      if (thumb) thumb.removeAttribute('src');
-      if (name) name.textContent = '';
+      if (el.attachThumb) el.attachThumb.removeAttribute('src');
+      if (el.attachName) el.attachName.textContent = '';
       return;
     }
-    if (thumb) thumb.src = att.dataUrl;
-    if (name) name.textContent = att.name || '이미지';
+    if (el.attachThumb) el.attachThumb.src = att.dataUrl;
+    if (el.attachName) el.attachName.textContent = att.name || '이미지';
     preview.classList.remove('hidden');
   }
 
-  function clearAttachment(which) {
-    state.attachments[which] = null;
-    var input = el[which + 'File'];
-    if (input) input.value = '';
-    setAttachPreview(which, null);
+  function clearAttachment() {
+    state.attachment = null;
+    if (el.attachFile) el.attachFile.value = '';
+    setAttachPreview(null);
   }
 
   /** 긴 변 1024px·JPEG 0.78 로 줄인 data URL 을 만든다(너무 크면 단계적으로 더 줄임). */
@@ -1330,94 +1447,82 @@
     }
   }
 
-  function pickImage(which, file) {
+  function pickImage(file) {
     if (!file) return;
     toast('이미지를 준비하는 중이에요…');
     prepareImage(file)
       .then(function (att) {
-        state.attachments[which] = att;
-        setAttachPreview(which, att);
+        state.attachment = att;
+        setAttachPreview(att);
         toast('이미지를 첨부했어요 · 보내기를 누르면 함께 전달돼요');
       })
       .catch(function (err) { toast(err.message || '이미지를 첨부하지 못했어요.'); });
   }
 
-  function wireAttach(which) {
-    var pick = el[which + 'AttachBtn'];
-    var input = el[which + 'File'];
-    var cancel = el[which + 'AttachCancel'];
-    if (!pick || !input) return;
-    pick.addEventListener('click', function () { input.click(); });
-    input.addEventListener('change', function () {
-      var file = input.files && input.files[0];
-      input.value = '';
-      pickImage(which, file);
+  function wireAttach() {
+    if (!el.attachBtn || !el.attachFile) return;
+    el.attachBtn.addEventListener('click', function () { el.attachFile.click(); });
+    el.attachFile.addEventListener('change', function () {
+      var file = el.attachFile.files && el.attachFile.files[0];
+      el.attachFile.value = '';
+      pickImage(file);
     });
-    if (cancel) cancel.addEventListener('click', function () { clearAttachment(which); });
-    setAttachPreview(which, state.attachments[which]);
+    if (el.attachCancel) el.attachCancel.addEventListener('click', clearAttachment);
+    setAttachPreview(state.attachment);
   }
 
-  /** 지금 화면에서 보낼 요청 본문을 만든다(탭·모드별). */
-  function buildRequest(which, message, hasAttachment) {
+  /** 지금 화면에서 보낼 요청 본문을 만든다(방식별). */
+  function buildRequest(message, hasAttachment) {
     var body = { message: message, output_formats: state.formats.slice() };
-    if (hasAttachment) body.image_data_url = state.attachments[which].dataUrl;
-    var url = '/api/muse-chat/send-signal';
+    if (hasAttachment) body.image_data_url = state.attachment.dataUrl;
 
-    if (which === 'office') {
-      body.target = state.officeTarget;
-      if (state.officeTarget === 'meeting') {
-        body.meeting_turns = state.meetingTurns;
-        body.include_gemini = true;
-        body.include_groq = true;
-        body.include_zai = true;
-        body.mode = state.meetingMode;
-      }
-      return { url: url, body: body };
-    }
-
-    if (state.roomMode === 'meeting') {
+    if (state.mode === 'meeting') {
       body.target = 'meeting';
       body.meeting_turns = state.meetingTurns;
       body.include_gemini = true;
       body.include_groq = true;
       body.include_zai = true;
       body.mode = state.meetingMode;
-    } else if (state.roomMode === 'compare') {
+      return { url: '/api/muse-chat/send-signal', body: body };
+    }
+    if (state.mode === 'compare') {
       if (state.compareTargets.length < 2) return { error: '각자 비교는 AI를 2개 이상 골라 주세요.' };
       body.targets = state.compareTargets.slice();
-      url = '/api/muse-chat/compare';
-    } else {
-      if (!state.onceTargets.length) return { error: '지시할 AI를 골라 주세요.' };
-      body.targets = state.onceTargets.slice();
+      return { url: '/api/muse-chat/compare', body: body };
     }
-    return { url: url, body: body };
+    if (!state.askTargets.length) return { error: '질문할 AI를 골라 주세요.' };
+    if (state.askTargets.length === 1) {
+      // 한 명이면 그 AI 앞으로 바로 보낸다(대화에 말풍선으로 보인다)
+      body.target = state.askTargets[0];
+    } else {
+      body.targets = state.askTargets.slice();
+    }
+    return { url: '/api/muse-chat/send-signal', body: body };
   }
 
-  function submit(which) {
-    var input = which === 'office' ? el.officeInput : el.roomInput;
-    var attachment = state.attachments[which] || null;
-    var message = String(input.value || '').trim();
+  function submit() {
+    var attachment = state.attachment || null;
+    var message = String(el.input.value || '').trim();
     if (!message && !attachment) { toast('보낼 내용을 적어 주세요.'); return; }
     if (!message) message = IMAGE_DEFAULT_TEXT;  // 이미지만 보내도 기본 문구로 전달
     if (state.sending) return;
 
-    var request = buildRequest(which, message, Boolean(attachment));
+    var request = buildRequest(message, Boolean(attachment));
     if (request.error) { toast(request.error); return; }
 
     state.sending = true;
-    el.officeSend.disabled = true;
-    el.roomSend.disabled = true;
+    el.send.disabled = true;
 
     api(request.url, { method: 'POST', body: request.body })
       .then(function (data) {
-        input.value = '';
+        el.input.value = '';
         if (attachment) {
           // 방금 보낸 이미지는 다시 받지 않고 바로 그린다
           var sent = (data && data.items) || (data && data.item ? [data.item] : []);
           sent.forEach(function (item) {
             if (item && item.id && item.image_data_url) state.images[item.id] = item.image_data_url;
           });
-          clearAttachment(which);
+          clearAttachment();
         }
         return sync(true, true);
       })
@@ -1430,8 +1535,7 @@
       })
       .then(function () {
         state.sending = false;
-        el.officeSend.disabled = false;
-        el.roomSend.disabled = false;
+        el.send.disabled = false;
       });
   }
 
@@ -1444,43 +1548,30 @@
     el.googleButton = $('google-button');
     el.email = $('user-email');
     el.toast = $('toast');
-    el.tabOffice = $('tab-office');
-    el.tabRoom = $('tab-room');
-    el.officeTargets = $('office-targets');
-    el.officeTurns = $('office-turns');
-    el.officeMeetingMode = $('office-meeting-mode');
-    el.officeFormats = $('office-formats');
-    el.officeMembers = $('office-members');
-    el.officeInput = $('office-input');
-    el.officeSend = $('office-send');
-    el.officeHint = $('office-hint');
-    el.officeFeed = $('office-feed');
-    el.roomMode = $('room-mode');
-    el.roomTurns = $('room-turns');
-    el.roomMeetingMode = $('room-meeting-mode');
-    el.roomAiPick = $('room-ai-pick');
-    el.roomFormats = $('room-formats');
-    el.roomMembers = $('room-members');
-    el.roomInput = $('room-input');
-    el.roomSend = $('room-send');
-    el.roomHint = $('room-hint');
-    el.roomFeed = $('room-feed');
-    el.btnTidy = $('btn-tidy');
-    el.btnUndo = $('btn-undo');
+    el.modeCards = $('mode-cards');
+    el.pickBlock = $('pick-block');
+    el.pickTitle = $('pick-title');
+    el.pickHint = $('pick-hint');
+    el.aiPick = $('ai-pick');
+    el.meetingBlock = $('meeting-block');
+    el.turns = $('turns');
+    el.meetingMode = $('meeting-mode');
+    el.meetingHelp = $('meeting-help');
+    el.members = $('members');
+    el.formats = $('formats');
+    el.input = $('input');
+    el.send = $('send');
+    el.hint = $('hint');
+    el.feed = $('feed');
+    el.liveBar = $('live-bar');
     el.refreshBtn = $('refresh-btn');
     el.syncTime = $('sync-time');
-    el.officeAttachBtn = $('office-attach-btn');
-    el.officeFile = $('office-file');
-    el.officeAttachPreview = $('office-attach-preview');
-    el.officeAttachThumb = $('office-attach-thumb');
-    el.officeAttachName = $('office-attach-name');
-    el.officeAttachCancel = $('office-attach-cancel');
-    el.roomAttachBtn = $('room-attach-btn');
-    el.roomFile = $('room-file');
-    el.roomAttachPreview = $('room-attach-preview');
-    el.roomAttachThumb = $('room-attach-thumb');
-    el.roomAttachName = $('room-attach-name');
-    el.roomAttachCancel = $('room-attach-cancel');
+    el.attachBtn = $('attach-btn');
+    el.attachFile = $('attach-file');
+    el.attachPreview = $('attach-preview');
+    el.attachThumb = $('attach-thumb');
+    el.attachName = $('attach-name');
+    el.attachCancel = $('attach-cancel');
     el.lightbox = $('lightbox');
     el.lightboxImg = $('lightbox-img');
     el.lightboxClose = $('lightbox-close');
@@ -1488,65 +1579,45 @@
     state.meetingTurns = readTurns();
     readSettings();
 
-    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
-      tab.addEventListener('click', function () { switchTab(tab.getAttribute('data-tab')); });
-    });
-
-    el.officeTargets.addEventListener('click', function (event) {
-      var target = event.target.closest('[data-target]');
-      if (!target) return;
-      state.officeTarget = target.getAttribute('data-target');
-      updatePlaceholders();
-    });
-
-    el.roomMode.addEventListener('click', function (event) {
-      var seg = event.target.closest('[data-mode]');
-      if (!seg) return;
-      state.roomMode = seg.getAttribute('data-mode');
-      saveSettings();
-      updatePlaceholders();
-      render();
-    });
-
-    if (el.roomAiPick) {
-      el.roomAiPick.addEventListener('click', function (event) {
+    // 방식 3가지
+    if (el.modeCards) {
+      el.modeCards.addEventListener('click', function (event) {
+        var card = event.target.closest('[data-work-mode]');
+        if (!card) return;
+        setMode(card.getAttribute('data-work-mode'));
+      });
+    }
+    if (el.aiPick) {
+      el.aiPick.addEventListener('click', function (event) {
         var chip = event.target.closest('[data-ai]');
         if (!chip) return;
         toggleAiTarget(chip.getAttribute('data-ai'));
       });
     }
-
-    // 💬 토론만 / ⚡ 실행까지 — 두 탭의 토글이 같은 값을 본다
-    [el.officeMeetingMode, el.roomMeetingMode].forEach(function (container) {
-      if (!container) return;
-      container.addEventListener('click', function (event) {
+    // 💬 토론만 / ⚡ 실행까지
+    if (el.meetingMode) {
+      el.meetingMode.addEventListener('click', function (event) {
         var seg = event.target.closest('[data-meeting-mode]');
         if (!seg) return;
-        setMeetingMode(seg.getAttribute('data-meeting-mode'));
+        var mode = seg.getAttribute('data-meeting-mode');
+        if (MEETING_MODES.indexOf(mode) < 0) return;
+        state.meetingMode = mode;
+        saveSettings();
+        updateCompose();
       });
-    });
-
-    // 출력 형태 칩(📝·📊·💻·📐·🖼️) — 두 탭 공통
-    [el.officeFormats, el.roomFormats].forEach(function (container) {
-      if (!container) return;
-      container.addEventListener('click', function (event) {
+    }
+    // 출력 형태 칩(📝·📊·💻·💬·📐·🖼️)
+    if (el.formats) {
+      el.formats.addEventListener('click', function (event) {
         var chip = event.target.closest('[data-format]');
         if (!chip) return;
         toggleFormat(chip.getAttribute('data-format'));
       });
-    });
+    }
+    wireTurns();
+    wireAttach();
 
-    // 턴 알약(4·6·8·20·100) + 직접 입력칸 (2~100)
-    wireTurns(el.officeTurns);
-    wireTurns(el.roomTurns);
-
-    // 자동 회의는 언제나 키가 있는 AI 멤버 전원(최대 5자) — 체크박스 없이 안내 뱃지만 보여 준다
-
-    el.officeSend.addEventListener('click', function () { submit('office'); });
-    el.roomSend.addEventListener('click', function () { submit('room'); });
-
-    wireAttach('office');
-    wireAttach('room');
+    el.send.addEventListener('click', submit);
 
     if (el.lightbox) {
       el.lightbox.addEventListener('click', function (event) {
@@ -1557,27 +1628,14 @@
       if (event.key === 'Escape') closeLightbox();
     });
 
-    [el.officeInput, el.roomInput].forEach(function (box) {
-      box.addEventListener('keydown', function (event) {
-        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-          event.preventDefault();
-          (box === el.officeInput ? el.officeSend : el.roomSend).click();
-        }
-      });
-    });
-
-    el.btnTidy.addEventListener('click', function () {
-      state.compact = true;
-      render();
-      toast('중계 배지를 접었어요 (이 화면에서만)');
-    });
-    el.btnUndo.addEventListener('click', function () {
-      state.compact = false;
-      render();
+    el.input.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        el.send.click();
+      }
     });
 
     $('logout-btn').addEventListener('click', function () { signOut(''); });
-
     if (el.refreshBtn) el.refreshBtn.addEventListener('click', manualRefresh);
 
     document.addEventListener('visibilitychange', function () {
@@ -1605,7 +1663,7 @@
     } else {
       showLogin('');
     }
-    updatePlaceholders();
+    updateCompose();
   }
 
   if (document.readyState === 'loading') {
