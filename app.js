@@ -1076,7 +1076,7 @@
   }
 
   /** 같은 요청으로 묶인 여러 AI의 결과(각자 비교 · 함께 지시)를 흰 말풍선 하나에 나란히 보여 준다. */
-  function buildGroup(items, thread) {
+  function buildGroup(items) {
     var first = items[0] || {};
     var compare = first.group_kind === 'compare';
     var pendingCount = items.filter(function (it) { return it.status === 'pending'; }).length;
@@ -1098,7 +1098,6 @@
       pendingCount ? pendingCount + '개 답변 대기' : (stoppedCount === items.length ? '중단됨' : '모두 완료'));
     topicRow.appendChild(stateChip);
     if (pendingCount) topicRow.appendChild(stopButton(stopTargetFor(first), '⏹️ 중단'));
-    if (thread) topicRow.appendChild(threadActions(thread));
     head.appendChild(topicRow);
     bubble.appendChild(head);
 
@@ -1851,12 +1850,11 @@
   function buildThreadNode(thread) {
     var wrap = node('div', 'thread' + (state.showArchive ? ' thread-archived' : ''));
     wrap.setAttribute('data-thread', thread.key);
+    wrap.appendChild(threadBar(thread));
     if (thread.kind === 'group') {
-      // 묶음 카드는 흰 말풍선 머리 오른쪽 위에 ⭐·🗑️ 를 둔다
-      wrap.appendChild(buildGroup(thread.items, thread));
+      wrap.appendChild(buildGroup(thread.items));
       return wrap;
     }
-    wrap.appendChild(threadBar(thread));
     thread.items.forEach(function (item) {
       wrap.appendChild(buildItem(item));
     });
