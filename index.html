@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <title>AI 비서실 · 피클 + 메타 뮤즈</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+
+  <!-- 로그인 게이트: 세션 토큰이 없거나 401이면 이 화면만 보입니다 -->
+  <section id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="logo">🤖</div>
+      <h1>AI 비서실</h1>
+      <p class="muted">피클 AI와 메타 뮤즈가 함께 쓰는 웹 비서실이에요.<br>허용된 구글 계정으로만 들어올 수 있어요.</p>
+      <div id="google-button" class="google-button"></div>
+      <p id="login-error" class="error hidden"></p>
+      <p id="setup-warning" class="setup hidden">
+        <strong>설정이 필요해요.</strong><br>
+        <code>config.js</code> 의 <code>RELAY_URL</code> 과 <code>GOOGLE_CLIENT_ID</code> 를 채운 뒤 다시 열어 주세요.
+      </p>
+    </div>
+  </section>
+
+  <!-- 본 화면 -->
+  <main id="app-screen" class="app hidden">
+    <header class="topbar">
+      <div class="brand">🤖 AI 비서실</div>
+      <div class="who">
+        <span id="user-email" class="email"></span>
+        <button id="logout-btn" class="link" type="button">나가기</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" type="button" role="tab" data-tab="office" aria-selected="true">비서실 지시</button>
+      <button class="tab" type="button" role="tab" data-tab="room" aria-selected="false">에이전트 채팅방</button>
+    </nav>
+
+    <!-- 탭 1 · 비서실 지시 -->
+    <section id="tab-office" class="panel" role="tabpanel">
+      <div class="compose-card">
+        <div class="field-label">대상</div>
+        <div class="pills" id="office-targets">
+          <button class="pill active" type="button" data-target="pickle">피클</button>
+          <button class="pill" type="button" data-target="muse">뮤즈</button>
+          <button class="pill" type="button" data-target="meeting">자동 회의</button>
+        </div>
+        <div class="pills turns hidden" id="office-turns">
+          <button class="pill small" type="button" data-turns="4">4턴</button>
+          <button class="pill small" type="button" data-turns="6">6턴</button>
+          <button class="pill small" type="button" data-turns="8">8턴</button>
+        </div>
+        <label class="field-label" for="office-input">지시 · 질문</label>
+        <textarea id="office-input" rows="3" placeholder="피클 AI에게 한 가지만 물어보세요"></textarea>
+        <div class="compose-actions">
+          <span class="hint" id="office-hint">답변은 5분 안에 와요</span>
+          <button class="send" id="office-send" type="button">보내기</button>
+        </div>
+      </div>
+      <div class="feed" id="office-feed" aria-live="polite"></div>
+    </section>
+
+    <!-- 탭 2 · 에이전트 채팅방 -->
+    <section id="tab-room" class="panel hidden" role="tabpanel">
+      <div class="room-tools">
+        <div class="segmented" id="room-mode">
+          <button class="seg active" type="button" data-mode="once">1회 질문</button>
+          <button class="seg" type="button" data-mode="meeting">자동 회의</button>
+        </div>
+        <div class="pills turns hidden" id="room-turns">
+          <button class="pill small" type="button" data-turns="4">4턴</button>
+          <button class="pill small" type="button" data-turns="6">6턴</button>
+          <button class="pill small" type="button" data-turns="8">8턴</button>
+        </div>
+        <div class="room-filter">
+          <button id="btn-tidy" class="link" type="button">정리</button>
+          <button id="btn-undo" class="link" type="button">되돌리기</button>
+        </div>
+      </div>
+      <div class="hint room-hint" id="room-hint">1회 질문 · 피클이 5분 안에 확인해요</div>
+      <div class="feed room-feed" id="room-feed" aria-live="polite"></div>
+      <div class="composer">
+        <textarea id="room-input" rows="2" placeholder="피클 AI에게 한 가지만 물어보세요"></textarea>
+        <button class="send" id="room-send" type="button">보내기</button>
+      </div>
+    </section>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
