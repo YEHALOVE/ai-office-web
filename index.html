@@ -78,7 +78,21 @@
                  inputmode="numeric" placeholder="직접" aria-label="회의 턴 수 직접 입력 (2~100)"
                  title="2~100 사이 숫자를 직접 입력">
         </div>
+        <div class="segmented meeting-mode hidden" id="office-meeting-mode" role="group" aria-label="회의 모드">
+          <button class="seg active" type="button" data-meeting-mode="discuss" title="토론하고 마지막에 결론만 정리합니다">💬 토론만</button>
+          <button class="seg" type="button" data-meeting-mode="execute" title="토론 결론을 바탕으로 실제 실행까지 이어 갑니다">⚡ 실행까지</button>
+        </div>
         <div class="meeting-members hidden" id="office-members">5자 토론 (제미나이 · Groq · Z.ai · 메타 뮤즈 · 피클)</div>
+        <div class="compose-row">
+          <span class="field-label">출력 형태</span>
+          <div class="pills formats" id="office-formats" role="group" aria-label="출력 형태">
+            <button class="pill format active" type="button" data-format="text" title="표·코드·그림 없이 문장으로만">📝 텍스트만</button>
+            <button class="pill format" type="button" data-format="table" title="마크다운 표로 비교·정리">📊 표·정리</button>
+            <button class="pill format" type="button" data-format="code" title="실행 가능한 코드 블록 포함">💻 코드</button>
+            <button class="pill format" type="button" data-format="svg" title="인라인 SVG 다이어그램 포함">📐 다이어그램</button>
+            <button class="pill format" type="button" data-format="image" title="이미지를 만들어 답변에 첨부">🖼️ 이미지</button>
+          </div>
+        </div>
         <div class="input-row">
           <div class="input-main">
             <label class="sr-only" for="office-input">지시 · 질문</label>
@@ -108,7 +122,16 @@
         <div class="segmented" id="room-mode">
           <button class="seg active" type="button" data-mode="once">1회 질문</button>
           <button class="seg" type="button" data-mode="meeting">자동 회의</button>
+          <button class="seg" type="button" data-mode="compare">⚔️ 각자 비교</button>
         </div>
+        <div class="pills ai-pick" id="room-ai-pick" role="group" aria-label="지시할 AI 고르기">
+          <button class="pill format active" type="button" data-ai="pickle">피클</button>
+          <button class="pill format" type="button" data-ai="muse">뮤즈</button>
+          <button class="pill format" type="button" data-ai="gemini">제미나이</button>
+          <button class="pill format" type="button" data-ai="groq">Groq</button>
+          <button class="pill format" type="button" data-ai="zai">Z.ai</button>
+        </div>
+
         <div class="pills turns hidden" id="room-turns">
           <button class="pill small" type="button" data-turns="4">4턴</button>
           <button class="pill small" type="button" data-turns="6">6턴</button>
@@ -118,6 +141,20 @@
           <input class="turns-input" id="room-turns-custom" type="number" min="2" max="100" step="1"
                  inputmode="numeric" placeholder="직접" aria-label="회의 턴 수 직접 입력 (2~100)"
                  title="2~100 사이 숫자를 직접 입력">
+        </div>
+        <div class="segmented meeting-mode hidden" id="room-meeting-mode" role="group" aria-label="회의 모드">
+          <button class="seg active" type="button" data-meeting-mode="discuss" title="토론하고 마지막에 결론만 정리합니다">💬 토론만</button>
+          <button class="seg" type="button" data-meeting-mode="execute" title="토론 결론을 바탕으로 실제 실행까지 이어 갑니다">⚡ 실행까지</button>
+        </div>
+        <div class="compose-row">
+          <span class="field-label">출력 형태</span>
+          <div class="pills formats" id="room-formats" role="group" aria-label="출력 형태">
+            <button class="pill format active" type="button" data-format="text" title="표·코드·그림 없이 문장으로만">📝 텍스트만</button>
+            <button class="pill format" type="button" data-format="table" title="마크다운 표로 비교·정리">📊 표·정리</button>
+            <button class="pill format" type="button" data-format="code" title="실행 가능한 코드 블록 포함">💻 코드</button>
+            <button class="pill format" type="button" data-format="svg" title="인라인 SVG 다이어그램 포함">📐 다이어그램</button>
+            <button class="pill format" type="button" data-format="image" title="이미지를 만들어 답변에 첨부">🖼️ 이미지</button>
+          </div>
         </div>
         <div class="room-filter">
           <button id="btn-tidy" class="link" type="button">정리</button>

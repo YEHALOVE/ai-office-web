@@ -357,3 +357,101 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
   .room-hint { padding: 8px 12px 0; display: block; }
   .hint { display: none; }
 }
+
+/* ---------------------------------------------- 출력 형태 · AI 선택 · 회의 모드 */
+.pills.formats, .pills.ai-pick { margin: 0 0 10px; }
+.pill.format { padding: 5px 11px; font-size: 12.5px; }
+.pill.format.active { background: var(--orange); border-color: var(--orange); color: #fff; }
+.segmented.meeting-mode { margin: 0 0 10px; }
+.segmented.meeting-mode .seg { padding: 5px 12px; font-size: 12.5px; }
+.room-tools .segmented.meeting-mode { margin: 0; }
+.room-tools .pills.formats, .room-tools .pills.ai-pick { margin: 0; flex: 0 1 auto; min-width: 0; }
+
+/* -------------------------------------------------- 리치 답변(말풍선 안) */
+.bubble.rich { white-space: normal; }
+.bubble.rich .rich-p { margin: 0 0 6px; white-space: pre-wrap; }
+.bubble.rich .rich-p:last-child { margin-bottom: 0; }
+.bubble.rich .rich-h { font-weight: 800; font-size: 14.5px; margin: 10px 0 4px; color: var(--navy); }
+.bubble.rich .rich-h:first-child { margin-top: 0; }
+.rich-list { margin: 4px 0 6px; padding-left: 20px; }
+.rich-list li { margin: 2px 0; }
+.inline-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  background: #eef1f5;
+  border-radius: 5px;
+  padding: 1px 4px;
+}
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 7px 0; border-radius: 8px; }
+.rich-table { border-collapse: collapse; width: 100%; font-size: 12.5px; background: var(--white); }
+.rich-table th, .rich-table td {
+  border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top;
+}
+.rich-table th { background: var(--navy); color: #fff; font-weight: 700; white-space: nowrap; }
+.code-card { margin: 8px 0; border-radius: 10px; overflow: hidden; background: var(--navy); color: #e2e8f0; }
+.code-card:last-child { margin-bottom: 0; }
+.code-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 5px 10px; background: rgba(255, 255, 255, .07);
+}
+.code-lang { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: #94a3b8; text-transform: uppercase; }
+.copy-btn {
+  border: 1px solid rgba(226, 232, 240, .35); background: transparent; color: #e2e8f0;
+  border-radius: 999px; padding: 2px 10px; font: inherit; font-size: 11px; font-weight: 700;
+}
+.copy-btn:active { background: rgba(226, 232, 240, .18); }
+.code-card pre { margin: 0; padding: 9px 11px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.code-card pre code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px; line-height: 1.55; white-space: pre;
+}
+.code-details { border-top: 1px solid rgba(255, 255, 255, .1); }
+.code-details summary { padding: 6px 11px; font-size: 11.5px; color: #94a3b8; }
+.svg-preview { background: #fff; padding: 8px; display: flex; justify-content: center; }
+.inline-svg { width: 100%; max-width: 100%; height: auto; max-height: 280px; display: block; }
+
+/* ------------------------------------------- 각자 비교 · 함께 지시 카드 */
+.group-block {
+  border: 1px solid var(--line); background: var(--white); border-radius: 12px;
+  padding: 10px 11px 12px; box-shadow: 0 1px 2px rgba(11, 31, 58, .06);
+}
+.group-block.compare { border-color: #f6c99f; background: #fffaf5; }
+.group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 9px; }
+.group-title { font-size: 13px; font-weight: 800; color: var(--orange-dark); }
+.group-topic { font-size: 13px; color: var(--ink); flex: 1 1 auto; min-width: 0; }
+.group-count {
+  font-size: 11px; font-weight: 700; color: var(--navy);
+  background: #e6ebf2; border-radius: 999px; padding: 2px 9px;
+}
+.group-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.group-card { border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 8px; padding: 9px 10px; background: var(--white); }
+.group-card.pickle { border-left-color: var(--c-pickle); }
+.group-card.muse { border-left-color: var(--c-muse); }
+.group-card.gemini { border-left-color: var(--c-gemini); }
+.group-card.groq { border-left-color: var(--c-groq); }
+.group-card.zai { border-left-color: var(--c-zai); }
+.group-name-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+.group-name { font-size: 12.5px; font-weight: 800; color: var(--navy); }
+.group-card.pickle .group-name { color: var(--c-pickle); }
+.group-card.gemini .group-name { color: var(--c-gemini); }
+.group-card.groq .group-name { color: var(--c-groq); }
+.group-card.zai .group-name { color: var(--c-zai); }
+.group-state { font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 1px 8px; }
+.group-state.done { color: #166534; background: #dcfce7; }
+.group-state.wait { color: var(--orange-dark); background: var(--orange-soft); }
+.group-body { font-size: 13.5px; line-height: 1.6; }
+.group-body .rich-p { margin: 0 0 5px; white-space: pre-wrap; }
+.group-body .rich-h { font-weight: 800; margin: 7px 0 3px; color: var(--navy); }
+.group-body .rich-list { margin: 3px 0 5px; }
+.group-wait { font-size: 12.5px; color: var(--muted); }
+
+@media (min-width: 720px) {
+  .group-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .pill.format { padding: 5px 9px; font-size: 12px; }
+  .segmented.meeting-mode .seg { padding: 5px 9px; font-size: 12px; }
+  .bubble.rich { white-space: normal; }
+  .rich-table { font-size: 12px; }
+}
