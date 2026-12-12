@@ -185,14 +185,22 @@
   }));
 
   function boot() {
-    fetch('index.html')
+    var stamp = '?v=' + Date.now();
+    fetch('index.html' + stamp)
       .then(function (res) { return res.text(); })
       .then(function (html) {
         var doc = new DOMParser().parseFromString(html, 'text/html');
         document.body.appendChild(doc.getElementById('login-screen'));
         document.body.appendChild(doc.getElementById('app-screen'));
+        var style = document.createElement('link');
+        style.rel = 'stylesheet';
+        style.href = 'styles.css' + stamp;
+        document.head.appendChild(style);
+        document.querySelectorAll('link[rel="stylesheet"][href="styles.css"]').forEach(function (old) {
+          if (old !== style) old.remove();
+        });
         var script = document.createElement('script');
-        script.src = 'app.js';
+        script.src = 'app.js' + stamp;
         document.body.appendChild(script);
       })
       .catch(function (err) {
