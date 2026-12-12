@@ -413,14 +413,20 @@
 
   function bubbleRow(kind, text, chip, speaker, item) {
     var row = node('div', 'row ' + kind);
-    if (kind.indexOf('me') !== 0) {
-      row.appendChild(node('div', 'speaker', speaker || '메타 뮤즈'));
-    }
     var bubble = node('div', 'bubble');
     if (item && item.has_image) bubble.appendChild(bubbleImage(item));
     if (text) bubble.appendChild(document.createTextNode(text));
     if (chip) bubble.appendChild(node('span', 'chip', chip));
-    row.appendChild(bubble);
+    if (kind.indexOf('me') !== 0) {
+      var name = speaker || '메타 뮤즈';
+      row.appendChild(node('div', 'avatar', name.charAt(0)));
+      var main = node('div', 'row-main');
+      main.appendChild(node('div', 'speaker', name));
+      main.appendChild(bubble);
+      row.appendChild(main);
+    } else {
+      row.appendChild(bubble);
+    }
     return row;
   }
 
@@ -518,7 +524,7 @@
         frag.appendChild(statusLine('다음 답변을 기다려요 · ' + speakerName(item.source)));
       }
     } else if (meeting && !compact) {
-      frag.appendChild(badgeLine('💬 회의 ' + item.turn_index + '/' + item.max_turns +
+      frag.appendChild(badgeLine('회의 ' + item.turn_index + '/' + item.max_turns +
         ' · ' + speakerName(item.source) + '에게 전달 중'));
       if (item.status === 'pending') {
         frag.appendChild(statusLine('다음 답변을 기다려요 · ' + speakerName(item.source)));
@@ -551,8 +557,12 @@
     var compact = which === 'room' && state.compact;
     var items = state.items.slice();
     if (which === 'office') {
-      // 비서실 지시 탭은 사용자가 낸 지시만 보여 준다(회의 중계 턴은 채팅방에서).
-      items = items.filter(function (item) { return item.origin === 'user'; });
+      // 비서실 지시 탭은 사용자가 낸 지시를 보여 준다. 단, 회의는 이 탭에서
+      // 시작할 수 있고 2턴부터는 origin='relay'라서, 회의 항목까지 포함하지
+      // 않으면 첫 답변 뒤의 답글이 이 탭에서 보이지 않는다.
+      items = items.filter(function (item) {
+        return item.origin === 'user' || isMeeting(item);
+      });
     }
     if (!items.length) {
       container.appendChild(emptyState(which));
