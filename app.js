@@ -40,6 +40,23 @@
   };
   var AI_TARGETS = ['pickle', 'muse', 'gemini', 'groq', 'zai'];
   var AI_TARGET_NAMES = { pickle: '피클', muse: '뮤즈', gemini: '제미나이', groq: 'Groq', zai: 'Z.ai' };
+  // 🎭 역할 배정 프리셋 — 서버 meeting.ROLE_PRESETS 와 같은 id·이름을 쓴다.
+  var ROLE_PRESETS = [
+    { id: 'free', label: '기본(자유)', help: '역할 없이 각자 자유롭게 답해요.' },
+    { id: 'balanced', label: '균형 토론', help: '구조·데이터 vs 실행 vs 리스크 vs 창의 vs 가성비로 나눠 봐요.' },
+    { id: 'squad', label: '실전 기획팀', help: '리서치 · 기획 · 실행 · 검증으로 분업해요.' },
+    { id: 'judge', label: '엄격 심사', help: '모두 심사위원 — 감점 기준으로 냉정하게 채점해요.' }
+  ];
+  var ROLE_IDS = ROLE_PRESETS.map(function (preset) { return preset.id; });
+  // 💬 자주 쓰는 질문 칩 — 기본 3개 + 내 칩(localStorage)
+  var QUICK_KEY = 'ai-office-quick-chips-v1';
+  var QUICK_DEFAULTS = [
+    { id: 'd1', label: '📌 오늘 마감 이벤트', text: '오늘 마감되는 무료응모·이벤트를 정리해서 알려 줘' },
+    { id: 'd2', label: '✍️ 블로그 주제 3개', text: '티스토리 블로그에 올릴 IT·테크 주제 3개를 뽑아 줘' },
+    { id: 'd3', label: '📊 장단점 표 비교', text: '아래 두 가지를 장단점 표로 비교해 줘: ' }
+  ];
+  // 답변에서 '🏆 1등 안'을 찾아 그 AI 카드를 돋보이게 한다
+  var WINNER_RE = /🏆\s*1등\s*안\s*[:：\-]?\s*([^\n]{1,40})/;
   // 자동 회의는 켜져 있는 AI 멤버 수만큼 늘어난다 — 서버에 키가 없는 AI는 빠진다.
   // (모두 켜지면 5자: 제미나이 · Groq · Z.ai · 메타 뮤즈 · 피클)
   // 발화자 이름·말풍선 색 구분
@@ -70,6 +87,15 @@
     meetingMode: 'discuss',
     // 답변에 담을 출력 형태(텍스트만·표·코드·프롬프트·도해·이미지)
     formats: ['text'],
+    // 🎭 역할 배정 프리셋(free·balanced·squad·judge)
+    rolePreset: 'free',
+    // 💬 자주 쓰는 질문 칩 — 내가 추가한 칩만 저장한다
+    quickChips: [],
+    quickEditing: false,
+    // 💬 이어서 묻기 — { parent_id, summary, topic, threadKey }
+    followUp: null,
+    // 🚀 실행 맡기기 확인 모달 대상 스레드
+    executeThread: null,
     // 화면에서 고른 첨부 이미지
     attachment: null,
     // 입력창 접힘 상태 — sessionStorage 에 취향을 기억한다(처음에는 펼침)
@@ -203,7 +229,10 @@
 
   /** "[자동 회의 1/4] 주제: ..." 머리말을 떼고 주제 원문만 남긴다. */
   function stripHeader(text) {
-    return String(text || '').replace(/^\[자동 회의\s*\d+\s*\/\s*\d+\]\s*주제\s*:\s*/, '').trim();
+    return String(text || '')
+      .replace(/^\[이전 대화 맥락\][\s\S]*?\n\n/, '')
+      .replace(/^\[자동 회의\s*\d+\s*\/\s*\d+\]\s*주제\s*:\s*/, '')
+      .trim();
   }
 
   function oneLine(text, limit) {
@@ -1081,7 +1110,7 @@
   }
 
   /** 같은 요청으로 묶인 여러 AI의 결과(각자 비교 · 함께 지시)를 흰 말풍선 하나에 나란히 보여 준다. */
-  function buildGroup(items) {
+  function buildGroup(items, winner) {
     var first = items[0] || {};
     var compare = first.group_kind === 'compare';
     var pendingCount = items.filter(function (it) { return it.status === 'pending'; }).length;
@@ -1108,9 +1137,11 @@
 
     var grid = node('div', 'group-grid');
     items.forEach(function (item) {
-      var card = node('div', 'group-card ' + agentClass(item.source));
+      var isWinner = Boolean(winner && winner.source && winner.source === item.source);
+      var card = node('div', 'group-card ' + agentClass(item.source) + (isWinner ? ' winner' : ''));
       var nameRow = node('div', 'group-name-row');
       nameRow.appendChild(node('span', 'group-name', speakerName(item.source)));
+      if (isWinner) nameRow.appendChild(node('span', 'winner-badge', '🏆 1등 안'));
       var state = item.status === 'done' ? 'done' : (item.status === 'stopped' ? 'stopped' : 'wait');
       var stateText = state === 'done' ? '✓ 완료' : (state === 'stopped' ? '⏹ 중단됨' : '⏳ 대기 중');
       nameRow.appendChild(node('span', 'group-state ' + state, stateText));
@@ -1140,6 +1171,7 @@
 
   function stripCompareHeader(text) {
     return String(text || '')
+      .replace(/^\[이전 대화 맥락\][\s\S]*?\n\n/, '')
       .replace(/^\[각자 비교\]\s*주제\s*:\s*/, '')
       .replace(/^\[자동 회의\s*\d+\s*\/\s*\d+\]\s*주제\s*:\s*/, '')
       .split('\n')[0]
@@ -1157,7 +1189,7 @@
     return max ? '🤝 ' + turn + '/' + max : '🤝 토론';
   }
 
-  function buildItem(item) {
+  function buildItem(item, winner) {
     var frag = document.createDocumentFragment();
     var meeting = isMeeting(item);
 
@@ -1166,8 +1198,11 @@
     }
 
     if (item.reply) {
+      var isWinner = Boolean(winner && winner.source && winner.source === item.source);
+      var badge = agentChip(item);
+      if (isWinner) badge = (badge ? badge + ' ' : '') + '🏆 1등 안';
       frag.appendChild(bubbleRow(
-        'agent ' + agentClass(item.source), item.reply, agentChip(item),
+        'agent ' + agentClass(item.source) + (isWinner ? ' winner' : ''), item.reply, badge,
         speakerName(item.source), item, true, item.output_formats
       ));
     }
@@ -1329,6 +1364,296 @@
     var p = kst(iso);
     if (!p) return '';
     return two(p.m) + '-' + two(p.d) + ' ' + two(p.h) + ':' + two(p.min);
+  }
+
+  // ------------------------------------------------------ 🎭 역할 배정
+  function rolePreset(id) {
+    for (var i = 0; i < ROLE_PRESETS.length; i += 1) {
+      if (ROLE_PRESETS[i].id === id) return ROLE_PRESETS[i];
+    }
+    return ROLE_PRESETS[0];
+  }
+
+  function paintRoles() {
+    var preset = rolePreset(state.rolePreset);
+    if (el.roleHelp) el.roleHelp.textContent = preset.help;
+    if (!el.rolePills) return;
+    Array.prototype.forEach.call(el.rolePills.querySelectorAll('[data-role]'), function (btn) {
+      var on = btn.getAttribute('data-role') === preset.id;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function setRole(id) {
+    if (ROLE_IDS.indexOf(id) < 0) return;
+    state.rolePreset = id;
+    saveSettings();
+    paintRoles();
+    updateComposeSummary();
+  }
+
+  // ------------------------------------------------- 💬 자주 쓰는 질문 칩
+  function readQuickChips() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(QUICK_KEY) || '[]');
+      if (!Array.isArray(raw)) return [];
+      return raw.filter(function (chip) {
+        return chip && chip.id && chip.label && chip.text;
+      }).slice(0, 12);
+    } catch (err) { return []; }
+  }
+
+  function saveQuickChips() {
+    try { localStorage.setItem(QUICK_KEY, JSON.stringify(state.quickChips.slice(0, 12))); } catch (err) { /* ignore */ }
+  }
+
+  function allQuickChips() {
+    var list = QUICK_DEFAULTS.slice();
+    state.quickChips.forEach(function (chip) { list.push(chip); });
+    return list;
+  }
+
+  function isCustomChip(chip) {
+    return state.quickChips.some(function (own) { return own.id === chip.id; });
+  }
+
+  function renderQuickChips() {
+    if (!el.quickChips) return;
+    el.quickChips.innerHTML = '';
+    allQuickChips().forEach(function (chip) {
+      var wrap = node('span', 'quick-chip' + (isCustomChip(chip) ? ' custom' : ''));
+      var btn = node('button', 'quick-chip-btn', chip.label);
+      btn.type = 'button';
+      btn.title = chip.text;
+      btn.setAttribute('aria-label', chip.label + ' — 입력창 채우기');
+      btn.addEventListener('click', function () { applyQuickChip(chip); });
+      wrap.appendChild(btn);
+      if (isCustomChip(chip) && state.quickEditing) {
+        var del = node('button', 'quick-chip-del', '×');
+        del.type = 'button';
+        del.setAttribute('aria-label', chip.label + ' 칩 삭제');
+        del.addEventListener('click', function (event) {
+          event.stopPropagation();
+          state.quickChips = state.quickChips.filter(function (own) { return own.id !== chip.id; });
+          saveQuickChips();
+          renderQuickChips();
+          toast('칩을 지웠어요');
+        });
+        wrap.appendChild(del);
+      }
+      el.quickChips.appendChild(wrap);
+    });
+    var add = node('button', 'quick-chip-add', '＋ 내 칩');
+    add.type = 'button';
+    add.title = '자주 쓰는 질문을 칩으로 추가';
+    add.addEventListener('click', function () { toggleQuickAdd(true); });
+    el.quickChips.appendChild(add);
+  }
+
+  /** 칩을 누르면 입력창을 펼치고 내용을 채운다(바로 고쳐 보낼 수 있게). */
+  function applyQuickChip(chip) {
+    if (!el.input) return;
+    el.input.value = chip.text;
+    setComposer(false, { focus: true });
+    try {
+      el.input.focus();
+      el.input.setSelectionRange(el.input.value.length, el.input.value.length);
+    } catch (err) { /* ignore */ }
+  }
+
+  function setQuickEditing(on) {
+    state.quickEditing = Boolean(on);
+    if (el.quickEdit) {
+      el.quickEdit.classList.toggle('active', state.quickEditing);
+      el.quickEdit.setAttribute('aria-pressed', state.quickEditing ? 'true' : 'false');
+      el.quickEdit.textContent = state.quickEditing ? '✓ 완료' : '✏️ 편집';
+    }
+    renderQuickChips();
+  }
+
+  function toggleQuickAdd(on) {
+    if (!el.quickAdd) return;
+    el.quickAdd.classList.toggle('hidden', !on);
+    if (on) {
+      if (el.quickLabel) el.quickLabel.value = '';
+      if (el.quickText) el.quickText.value = '';
+      setComposer(false, { focus: false });
+      setTimeout(function () { try { el.quickLabel.focus(); } catch (err) { /* ignore */ } }, 60);
+    }
+  }
+
+  function saveQuickChip() {
+    var label = el.quickLabel ? String(el.quickLabel.value || '').trim() : '';
+    var text = el.quickText ? String(el.quickText.value || '').trim() : '';
+    if (!label) { toast('칩 이름을 적어 주세요'); return; }
+    if (!text) { toast('보낼 질문 내용을 적어 주세요'); return; }
+    if (state.quickChips.length >= 12) { toast('칩은 12개까지 만들 수 있어요'); return; }
+    state.quickChips.push({ id: 'c' + Date.now(), label: label.slice(0, 24), text: text.slice(0, 200) });
+    saveQuickChips();
+    renderQuickChips();
+    toggleQuickAdd(false);
+    toast('칩을 추가했어요 · 이 브라우저에 저장돼요');
+  }
+
+  // ---------------------------------------------------- 💬 이어서 묻기
+  function aiTargetOf(source) {
+    var map = { pickle: 'pickle', gemini: 'gemini', groq: 'groq', zai: 'zai' };
+    return map[source] || 'muse';
+  }
+
+  /** 스레드 하나를 이어 묻기/실행 넘기기용 요약으로 만든다(주제 + 직전 결론). */
+  function threadSummary(thread) {
+    var first = thread.first || {};
+    var topic = stripCompareHeader(first.topic || first.message || '');
+    var lastItem = null;
+    thread.items.forEach(function (item) {
+      if (item && item.reply) lastItem = item;
+    });
+    var parts = [];
+    if (topic) parts.push('주제: ' + oneLine(topic, 300));
+    if (lastItem) {
+      parts.push('직전 결론(' + speakerName(lastItem.source) + '): ' + oneLine(lastItem.reply, 600));
+    }
+    return { parent: lastItem, topic: topic, summary: parts.join('\n') };
+  }
+
+  function startFollowUp(thread) {
+    var info = threadSummary(thread);
+    if (!info.summary) { toast('이어 묻기할 답변이 아직 없어요'); return; }
+    state.followUp = {
+      parent_id: state.showArchive ? null : (info.parent ? info.parent.id : null),
+      summary: info.summary,
+      topic: info.topic,
+      threadKey: thread.key
+    };
+    // 같은 방식으로 이어진다 — 회의는 회의로, 묶음은 그 AI들에게, 단건은 그 AI에게
+    if (thread.kind === 'meeting') {
+      setMode('meeting');
+    } else {
+      var targets = [];
+      thread.items.forEach(function (item) {
+        if (!item || !item.reply) return;
+        var target = aiTargetOf(item.source);
+        if (targets.indexOf(target) < 0) targets.push(target);
+      });
+      if (!targets.length) targets = state.askTargets.slice();
+      state.mode = 'ask';
+      state.askTargets = targets;
+      saveSettings();
+      updateCompose();
+    }
+    renderFollowUp();
+    setComposer(false, { focus: true });
+    if (el.followUpBox) {
+      try { el.followUpBox.scrollIntoView({ block: 'nearest' }); } catch (err) { /* ignore */ }
+    }
+    toast('이어서 물어보세요 — 앞 대화 요약이 함께 전달돼요');
+  }
+
+  function renderFollowUp() {
+    if (!el.followUpBox) return;
+    var on = Boolean(state.followUp);
+    el.followUpBox.classList.toggle('hidden', !on);
+    if (!on) {
+      if (el.followUpSummary) el.followUpSummary.textContent = '';
+      return;
+    }
+    if (el.followUpLabel) el.followUpLabel.textContent = '💬 이어서 묻기 · 앞 대화 맥락';
+    if (el.followUpSummary) el.followUpSummary.textContent = state.followUp.summary;
+  }
+
+  function clearFollowUp(silent) {
+    var had = Boolean(state.followUp);
+    state.followUp = null;
+    renderFollowUp();
+    updateCompose();
+    if (had && !silent) toast('이어 묻기를 뺐어요 · 새 질문으로 보내요');
+  }
+
+  // --------------------------------------------------- 🏆 1등 안 찾기
+  function sourceFromWinnerLabel(label) {
+    var text = String(label || '');
+    if (/피클/.test(text)) return 'pickle';
+    if (/제미나이|gemini/i.test(text)) return 'gemini';
+    if (/groq/i.test(text)) return 'groq';
+    if (/z\.?ai|지피|glm/i.test(text)) return 'zai';
+    if (/뮤즈|muse/i.test(text)) return 'muse';
+    return '';
+  }
+
+  /** 스레드 답변에서 '🏆 1등 안'을 찾는다(마지막 답변부터). */
+  function threadWinner(thread) {
+    for (var i = thread.items.length - 1; i >= 0; i -= 1) {
+      var item = thread.items[i];
+      if (!item || !item.reply) continue;
+      var match = WINNER_RE.exec(String(item.reply));
+      if (!match) continue;
+      return { source: sourceFromWinnerLabel(match[1]), label: match[1].trim(), declaredBy: item.source };
+    }
+    return null;
+  }
+
+  // ------------------------------------------- 🚀 피클에게 실행 맡기기
+  function executeMessage(info, memo) {
+    var lines = ['[원클릭 실행 요청] ' + (info.topic || '(앞 대화 결론)')];
+    if (info.summary) lines.push('', info.summary);
+    if (memo) lines.push('', '추가 요청: ' + memo);
+    lines.push('', '위 결론대로 실제 실행을 진행하고, 실행 결과와 다음에 필요한 확인을 알려 주세요.');
+    return lines.join('\n').trim();
+  }
+
+  function openExecute(thread) {
+    var info = threadSummary(thread);
+    if (!info.summary) { toast('실행으로 넘길 결론이 아직 없어요'); return; }
+    state.executeThread = thread;
+    state.executeInfo = info;
+    if (el.executeQuote) {
+      el.executeQuote.textContent = '주제: ' + oneLine(info.topic || '(주제 없음)', 120) +
+        '\n' + oneLine(info.summary, 420);
+    }
+    if (el.executeMemo) el.executeMemo.value = '';
+    if (el.executeModal) el.executeModal.classList.remove('hidden');
+    setTimeout(function () { try { el.executeMemo.focus(); } catch (err) { /* ignore */ } }, 60);
+  }
+
+  function closeExecute() {
+    state.executeThread = null;
+    state.executeInfo = null;
+    if (el.executeModal) el.executeModal.classList.add('hidden');
+  }
+
+  function submitExecute() {
+    var info = state.executeInfo || (state.executeThread ? threadSummary(state.executeThread) : null);
+    if (!info || !info.summary) { closeExecute(); return; }
+    if (state.busy.execute) return;
+    var memo = el.executeMemo ? String(el.executeMemo.value || '').trim() : '';
+    var message = executeMessage(info, memo);
+    state.busy.execute = true;
+    if (el.executeSend) { el.executeSend.disabled = true; el.executeSend.textContent = '등록 중…'; }
+    api('/api/muse-chat/ask', {
+      method: 'POST',
+      body: { message: message, mode: 'execute', participants: ['pickle'], output_formats: ['text'] }
+    })
+      .then(function () {
+        closeExecute();
+        toast('피클 실행 큐에 등록했습니다! 5분 안에 피클이 작업을 이어받습니다', {
+          label: '📋 요청 복사',
+          onClick: function () {
+            copyText(message).then(function () { toast('실행 요청을 복사했어요'); })
+              .catch(function () { toast('복사하지 못했어요'); });
+          }
+        });
+        state.forceBottom = true;
+        return sync(true, true);
+      })
+      .catch(function (err) {
+        if (err.code !== 'unauthorized') toast('등록하지 못했어요: ' + err.message);
+      })
+      .then(function () {
+        state.busy.execute = false;
+        if (el.executeSend) { el.executeSend.disabled = false; el.executeSend.textContent = '🚀 실행 큐에 등록'; }
+      });
   }
 
   // ------------------------------------------------------ ⭐ 중요 표시(로컬)
@@ -1838,11 +2163,14 @@
     return wrap;
   }
 
-  function threadBar(thread) {
+  function threadBar(thread, winner) {
     var bar = node('div', 'thread-bar');
     if (thread.kind === 'meeting') {
       var turns = thread.first && thread.first.max_turns ? thread.first.max_turns + '턴' : '';
       bar.appendChild(node('span', 'thread-kind', '🤝 ' + turns + ' · ' + thread.items.length + '개 답변'));
+    }
+    if (winner) {
+      bar.appendChild(node('span', 'thread-winner', '🏆 1등 안 · ' + oneLine(winner.label, 16)));
     }
     if (state.view === 'all') {
       var when = kst(thread.at);
@@ -1852,17 +2180,43 @@
     return bar;
   }
 
+  /** 카드 하단 — 💬 이어서 묻기 · 🚀 피클에게 실행 맡기기 (답변이 끝난 스레드만) */
+  function threadFooter(thread) {
+    var foot = node('div', 'thread-foot');
+    var pending = thread.items.some(function (item) { return item && item.status === 'pending'; });
+    var answered = thread.items.some(function (item) { return item && item.reply; });
+    if (pending || !answered) {
+      foot.classList.add('hidden');
+      return foot;
+    }
+    var follow = node('button', 'foot-btn follow', '💬 이어서 묻기');
+    follow.type = 'button';
+    follow.title = '앞 대화의 주제·결론 요약을 붙여 이어서 묻습니다';
+    follow.addEventListener('click', function () { startFollowUp(thread); });
+    foot.appendChild(follow);
+
+    var exec = node('button', 'foot-btn execute', '🚀 피클에게 실행 맡기기');
+    exec.type = 'button';
+    exec.title = '이 대화의 결론을 피클 실행 큐에 등록합니다(5분 안에 확인)';
+    exec.addEventListener('click', function () { openExecute(thread); });
+    foot.appendChild(exec);
+    return foot;
+  }
+
   function buildThreadNode(thread) {
     var wrap = node('div', 'thread' + (state.showArchive ? ' thread-archived' : ''));
     wrap.setAttribute('data-thread', thread.key);
-    wrap.appendChild(threadBar(thread));
+    var winner = threadWinner(thread);
+    wrap.appendChild(threadBar(thread, winner));
     if (thread.kind === 'group') {
-      wrap.appendChild(buildGroup(thread.items));
+      wrap.appendChild(buildGroup(thread.items, winner));
+      wrap.appendChild(threadFooter(thread));
       return wrap;
     }
     thread.items.forEach(function (item) {
-      wrap.appendChild(buildItem(item));
+      wrap.appendChild(buildItem(item, winner));
     });
+    wrap.appendChild(threadFooter(thread));
     return wrap;
   }
 
@@ -2017,14 +2371,15 @@
 
   /** 접힌 바·입력창 위에 보이는 지금 설정 한 줄 */
   function composerSummaryText() {
+    var suffix = state.rolePreset !== 'free' ? ' · 🎭 ' + rolePreset(state.rolePreset).label : '';
     if (state.mode === 'meeting') {
       return '🤝 다자 자동 토론 · ' + state.meetingTurns + '턴' +
-        (state.meetingMode === 'execute' ? ' · ⚡ 실행까지' : '');
+        (state.meetingMode === 'execute' ? ' · ⚡ 실행까지' : '') + suffix;
     }
     if (state.mode === 'compare') {
-      return '⚔️ 각자 답변 비교 · ' + state.compareTargets.length + '개 AI';
+      return '⚔️ 각자 답변 비교 · ' + state.compareTargets.length + '개 AI' + suffix;
     }
-    return '💬 AI에게 질문 · ' + pickNames(state.askTargets);
+    return '💬 AI에게 질문 · ' + pickNames(state.askTargets) + suffix;
   }
 
   function updateComposeSummary() {
@@ -2112,6 +2467,7 @@
         if (many.length >= 2) state.compareTargets = many;
       }
       if (Array.isArray(raw.formats)) state.formats = normalizeFormats(raw.formats);
+      if (ROLE_IDS.indexOf(raw.rolePreset) > -1) state.rolePreset = raw.rolePreset;
     } catch (err) { /* 개인정보 보호 모드 등 — 기본값으로 둔다 */ }
   }
 
@@ -2122,7 +2478,8 @@
         meetingMode: state.meetingMode,
         askTargets: state.askTargets,
         compareTargets: state.compareTargets,
-        formats: state.formats
+        formats: state.formats,
+        rolePreset: state.rolePreset
       }));
     } catch (err) { /* ignore */ }
   }
@@ -2247,6 +2604,7 @@
     paintTurns();
     paintFormats();
     paintMeetingMode();
+    paintRoles();
 
     if (el.pickTitle) {
       el.pickTitle.textContent = mode === 'compare' ? 'AI별로 답을 비교할 AI' : '누구에게 물어볼까요?';
@@ -2266,7 +2624,9 @@
       el.send.textContent = mode === 'meeting' ? '토론 시작' : (mode === 'compare' ? '비교 시작' : '질문 보내기');
     }
     if (el.input) {
-      if (mode === 'meeting') {
+      if (state.followUp) {
+        el.input.placeholder = '앞 대화에 이어서 물어보세요 · 요약이 함께 전달돼요';
+      } else if (mode === 'meeting') {
         el.input.placeholder = state.meetingTurns + '턴 회의 주제를 적어 주세요 · ' +
           firstSpeakerName() + '부터, 마지막은 피클이 정리';
       } else if (mode === 'compare') {
@@ -2443,6 +2803,13 @@
   function buildRequest(message, hasAttachment) {
     var body = { message: message, output_formats: state.formats.slice() };
     if (hasAttachment) body.image_data_url = state.attachment.dataUrl;
+    // 🎭 역할 배정 — 자유가 아니면 모든 방식에 같이 보낸다
+    if (state.rolePreset !== 'free') body.role_preset = state.rolePreset;
+    // 💬 이어서 묻기 — 앞 대화 맥락을 프롬프트 앞에 붙인다(서버가 [이전 대화 맥락] 으로 넣는다)
+    if (state.followUp) {
+      if (state.followUp.summary) body.context_summary = state.followUp.summary;
+      if (state.followUp.parent_id) body.parent_id = state.followUp.parent_id;
+    }
 
     if (state.mode === 'meeting') {
       body.target = 'meeting';
@@ -2451,7 +2818,7 @@
       body.include_groq = true;
       body.include_zai = true;
       body.mode = state.meetingMode;
-      return { url: '/api/muse-chat/send-signal', body: body };
+      return { url: '/api/muse-chat/meeting', body: body };
     }
     if (state.mode === 'compare') {
       if (state.compareTargets.length < 2) return { error: '각자 비교는 AI를 2개 이상 골라 주세요.' };
@@ -2465,7 +2832,7 @@
     } else {
       body.targets = state.askTargets.slice();
     }
-    return { url: '/api/muse-chat/send-signal', body: body };
+    return { url: '/api/muse-chat/ask', body: body };
   }
 
   function submit() {
@@ -2486,6 +2853,7 @@
       .then(function (data) {
         el.input.value = '';
         setComposer(true);  // 보낸 뒤에는 바로 대화를 넓게 본다(다시 펼치면 됨)
+        clearFollowUp(true);  // 보냈으니 맥락 인용은 접는다
         if (attachment) {
           // 방금 보낸 이미지는 다시 받지 않고 바로 그린다
           var sent = (data && data.items) || (data && data.item ? [data.item] : []);
@@ -2550,6 +2918,26 @@
     el.composeSummary = $('compose-summary');
     el.composeHeadSummary = $('compose-head-summary');
     el.composeCollapse = $('compose-collapse');
+    // 🎭 역할 · 💬 칩 · 이어서 묻기 · 🚀 실행
+    el.rolePills = $('role-pills');
+    el.roleHelp = $('role-help');
+    el.quickChips = $('quick-chips');
+    el.quickEdit = $('quick-edit');
+    el.quickAdd = $('quick-add');
+    el.quickLabel = $('quick-label');
+    el.quickText = $('quick-text');
+    el.quickSave = $('quick-save');
+    el.quickCancel = $('quick-cancel');
+    el.followUpBox = $('followup-box');
+    el.followUpLabel = $('followup-label');
+    el.followUpSummary = $('followup-summary');
+    el.followUpClear = $('followup-clear');
+    el.executeModal = $('execute-modal');
+    el.executeQuote = $('execute-quote');
+    el.executeMemo = $('execute-memo');
+    el.executeSend = $('execute-send');
+    el.executeClose = $('execute-close');
+    el.executeCancel = $('execute-cancel');
     // 보기 도구 · 삭제 내역 · 보관함 · 백업
     el.viewModes = $('view-modes');
     el.starFilter = $('star-filter');
@@ -2574,10 +2962,14 @@
     state.archive = readArchive();
     state.localDeletes = readLocalDeletes();
     readSettings();
+    state.quickChips = readQuickChips();
     state.composerPref = readComposerPref();
     setComposer(state.composerPref === true, { persist: false });
     paintViews();
     paintStarFilter();
+    paintRoles();
+    renderQuickChips();
+    renderFollowUp();
 
     // 보기 방식 · ⭐ 중요만 · 검색
     if (el.viewModes) {
@@ -2691,6 +3083,39 @@
     wireTurns();
     wireAttach();
 
+    // 🎭 역할 배정
+    if (el.rolePills) {
+      el.rolePills.addEventListener('click', function (event) {
+        var chip = event.target.closest('[data-role]');
+        if (!chip) return;
+        setRole(chip.getAttribute('data-role'));
+      });
+    }
+    // 💬 자주 쓰는 질문 칩 — 편집 · 추가
+    if (el.quickEdit) {
+      el.quickEdit.addEventListener('click', function () { setQuickEditing(!state.quickEditing); });
+    }
+    if (el.quickSave) el.quickSave.addEventListener('click', saveQuickChip);
+    if (el.quickCancel) el.quickCancel.addEventListener('click', function () { toggleQuickAdd(false); });
+    [el.quickLabel, el.quickText].forEach(function (input) {
+      if (!input) return;
+      input.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') { event.preventDefault(); saveQuickChip(); }
+        if (event.key === 'Escape') toggleQuickAdd(false);
+      });
+    });
+    // 💬 이어서 묻기 — 인용 박스 닫기
+    if (el.followUpClear) el.followUpClear.addEventListener('click', function () { clearFollowUp(false); });
+    // 🚀 실행 맡기기 모달
+    if (el.executeSend) el.executeSend.addEventListener('click', submitExecute);
+    if (el.executeClose) el.executeClose.addEventListener('click', closeExecute);
+    if (el.executeCancel) el.executeCancel.addEventListener('click', closeExecute);
+    if (el.executeModal) {
+      el.executeModal.addEventListener('click', function (event) {
+        if (event.target === el.executeModal) closeExecute();
+      });
+    }
+
     el.send.addEventListener('click', submit);
 
     // 입력창 접기 · 펼치기
@@ -2710,6 +3135,9 @@
       if (event.key === 'Escape') {
         closeLightbox();
         if (state.trashOpen) closeTrash();
+        if (state.executeThread || (el.executeModal && !el.executeModal.classList.contains('hidden'))) {
+          closeExecute();
+        }
       }
     });
 

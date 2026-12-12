@@ -166,6 +166,22 @@
               <div class="meeting-members" id="members">5자 토론 (제미나이 · Groq · Z.ai · 메타 뮤즈 · 피클)</div>
             </div>
 
+            <!-- 2단계 · 🎭 역할 배정 (회의·비교·질문 모두) -->
+            <div class="compose-block" id="role-block">
+              <div class="block-head">
+                <span class="block-num">2</span>
+                <span class="block-title">🎭 역할 배정</span>
+                <span class="block-hint">AI마다 관점을 나눠 줘요</span>
+              </div>
+              <div class="pills roles" id="role-pills" role="group" aria-label="역할 배정 프리셋">
+                <button class="pill format active" type="button" data-role="free" aria-pressed="true">기본(자유)</button>
+                <button class="pill format" type="button" data-role="balanced" aria-pressed="false">균형 토론</button>
+                <button class="pill format" type="button" data-role="squad" aria-pressed="false">실전 기획팀</button>
+                <button class="pill format" type="button" data-role="judge" aria-pressed="false">엄격 심사</button>
+              </div>
+              <p class="opt-help" id="role-help">역할 없이 각자 자유롭게 답해요.</p>
+            </div>
+
             <!-- 3단계 · 답변 형태 -->
             <div class="compose-block">
               <div class="block-head">
@@ -181,6 +197,27 @@
                 <button class="pill format" type="button" data-format="svg" title="인라인 SVG 도해 포함">📐 도해(SVG)</button>
                 <button class="pill format" type="button" data-format="image" title="이미지를 만들어 답변에 첨부">🖼️ 이미지</button>
               </div>
+            </div>
+
+            <!-- 💬 자주 쓰는 질문 칩 — 입력창 위에서 1탭으로 채운다 -->
+            <div class="quick-row" id="quick-row">
+              <div class="quick-chips" id="quick-chips" role="group" aria-label="자주 쓰는 질문"></div>
+              <button class="quick-edit" id="quick-edit" type="button" aria-pressed="false" title="내 칩 추가·삭제">✏️ 편집</button>
+            </div>
+            <div class="quick-add hidden" id="quick-add">
+              <input id="quick-label" type="text" maxlength="24" placeholder="칩 이름 (예: 📌 오늘 마감)" aria-label="칩 이름">
+              <input id="quick-text" type="text" maxlength="200" placeholder="보낼 질문 내용" aria-label="칩 질문 내용">
+              <button class="quick-save" id="quick-save" type="button">저장</button>
+              <button class="quick-cancel" id="quick-cancel" type="button">취소</button>
+            </div>
+
+            <!-- 💬 이어서 묻기 — 앞 대화의 주제·직전 결론 요약을 붙여 보낸다 -->
+            <div class="followup-box hidden" id="followup-box" role="status">
+              <div class="followup-head">
+                <span class="followup-label" id="followup-label">💬 이어서 묻기</span>
+                <button class="followup-clear" id="followup-clear" type="button" aria-label="이어서 묻기 취소" title="맥락 없이 새로 묻기">×</button>
+              </div>
+              <div class="followup-summary" id="followup-summary"></div>
             </div>
 
             <div class="input-row">
@@ -226,6 +263,24 @@
         <div class="drawer-foot">
           <button class="danger" id="trash-empty" type="button">전체 영구 삭제</button>
           <button class="ghost" id="trash-done" type="button">닫기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 🚀 피클에게 실행 맡기기 — 결론을 피클 실행 큐에 등록한다 -->
+    <div id="execute-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="execute-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <strong id="execute-title">🚀 피클에게 실행 맡기기</strong>
+          <button class="modal-close" id="execute-close" type="button" aria-label="닫기">×</button>
+        </div>
+        <p class="modal-help">이 대화의 결론을 피클에게 넘겨 실제로 실행하게 합니다. 등록하면 5분 안에 피클이 확인해 이어받아요.</p>
+        <div class="modal-quote" id="execute-quote"></div>
+        <label class="modal-label" for="execute-memo">추가 메모 (선택)</label>
+        <textarea id="execute-memo" rows="2" placeholder="예: 예산은 3만 원 안으로, 오늘 안에 끝내 주세요"></textarea>
+        <div class="modal-foot">
+          <button class="modal-ghost" id="execute-cancel" type="button">취소</button>
+          <button class="modal-primary" id="execute-send" type="button">🚀 실행 큐에 등록</button>
         </div>
       </div>
     </div>

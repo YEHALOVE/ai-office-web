@@ -799,6 +799,142 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
   .group-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* -------------------------------------- 🎭 역할 배정 · 💬 칩 · 이어서 묻기 · 실행 */
+.pills.roles { flex-wrap: wrap; overflow: visible; }
+.pills.roles .pill { padding: 4px 10px; font-size: 11.5px; }
+
+/* 💬 자주 쓰는 질문 칩 — 입력창 바로 위 */
+.quick-row {
+  display: flex; align-items: center; gap: 6px;
+  margin: 6px 0 4px;
+}
+.quick-chips {
+  flex: 1; min-width: 0;
+  display: flex; gap: 5px; align-items: center;
+  overflow-x: auto; scrollbar-width: none;
+  padding-bottom: 1px;
+}
+.quick-chips::-webkit-scrollbar { display: none; }
+.quick-chip { display: inline-flex; align-items: center; flex: none; }
+.quick-chip-btn {
+  flex: none; border: 1px solid #dfe8f1; background: #f7fafd;
+  color: #3d5a72; border-radius: 999px; padding: 3px 10px;
+  font-size: 11.5px; font-weight: 700; white-space: nowrap;
+}
+.quick-chip-btn:hover { background: #fff; border-color: var(--orange); color: var(--orange-dark); }
+.quick-chip.custom .quick-chip-btn { border-color: #f6cfb2; background: var(--orange-soft); color: var(--orange-dark); }
+.quick-chip-del {
+  flex: none; margin-left: -3px; border: 0; background: #fee2e2; color: #b91c1c;
+  width: 18px; height: 18px; border-radius: 50%; font-size: 12px; line-height: 1;
+}
+.quick-chip-add {
+  flex: none; border: 1px dashed #c3d5e5; background: none; color: #5f768c;
+  border-radius: 999px; padding: 3px 9px; font-size: 11.5px; font-weight: 700; white-space: nowrap;
+}
+.quick-chip-add:hover { border-color: var(--orange); color: var(--orange-dark); }
+.quick-edit {
+  flex: none; border: 1px solid #dfe8f1; background: #fff; color: #5f768c;
+  border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 700;
+}
+.quick-edit.active { background: var(--navy); border-color: var(--navy); color: #fff; }
+.quick-add {
+  display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+  margin: 0 0 5px; padding: 7px 8px;
+  background: #f7fafd; border: 1px solid #e3edf5; border-radius: 9px;
+}
+.quick-add input {
+  flex: 1 1 120px; min-width: 0;
+  border: 1px solid var(--line); border-radius: 7px;
+  padding: 5px 8px; font-family: inherit; font-size: 12px;
+}
+.quick-save, .quick-cancel {
+  flex: none; border-radius: 999px; padding: 4px 11px; font-size: 11.5px; font-weight: 800;
+}
+.quick-save { border: 0; background: var(--orange); color: #fff; }
+.quick-cancel { border: 1px solid var(--line); background: #fff; color: var(--muted); }
+
+/* 💬 이어서 묻기 — 이전 대화 맥락 인용 박스 */
+.followup-box {
+  margin: 0 0 6px; padding: 7px 9px 8px;
+  background: #fffaf4; border: 1px solid #f6d7b8;
+  border-left: 4px solid var(--orange); border-radius: 9px;
+}
+.followup-head { display: flex; align-items: center; gap: 6px; }
+.followup-label { flex: 1; min-width: 0; font-size: 11.5px; font-weight: 800; color: var(--orange-dark); }
+.followup-clear {
+  flex: none; border: 0; background: #fbe3cb; color: #9a5216;
+  width: 19px; height: 19px; border-radius: 50%; font-size: 12px; line-height: 1;
+}
+.followup-summary {
+  margin-top: 3px; font-size: 11.5px; line-height: 1.5; color: #5b4630;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* 카드 하단 — 이어서 묻기 · 실행 맡기기 */
+.thread-foot { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 2px 12px 42px; }
+.foot-btn {
+  border-radius: 999px; padding: 4px 12px;
+  font-size: 11.5px; font-weight: 800;
+}
+.foot-btn.follow { border: 1px solid #f3c39c; background: #fff7ef; color: var(--orange-dark); }
+.foot-btn.follow:hover { background: var(--orange-soft); border-color: var(--orange); }
+.foot-btn.execute { border: 1px solid #b7e2c8; background: #f1fbf5; color: #1c7a45; }
+.foot-btn.execute:hover { background: #e2f7eb; border-color: #2e9e5b; }
+
+/* 🏆 1등 안 */
+.thread-winner {
+  flex: none; font-size: 10.5px; font-weight: 800; color: #7a5b00;
+  background: linear-gradient(180deg, #fff6c9, #ffe88a);
+  border: 1px solid #f2d34a; border-radius: 999px; padding: 1px 8px;
+  max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.winner-badge {
+  flex: none; font-size: 10px; font-weight: 800; color: #7a5b00;
+  background: linear-gradient(180deg, #fff6c9, #ffe88a);
+  border: 1px solid #f2d34a; border-radius: 999px; padding: 1px 7px; margin-left: auto;
+}
+.group-card.winner { border-color: #f2d34a; box-shadow: 0 0 0 2px rgba(242, 211, 74, .25); background: #fffdf2; }
+.row.winner .bubble { box-shadow: 0 0 0 2px rgba(242, 211, 74, .55); }
+.row.winner .avatar { background: #f2d34a; color: #6b5000; }
+
+/* 🚀 실행 맡기기 모달 */
+.modal {
+  position: fixed; inset: 0; z-index: 45;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(11, 31, 58, .45);
+}
+.modal-card {
+  width: 100%; max-width: 520px; max-height: 88dvh; overflow-y: auto;
+  background: #fff; border-radius: 16px 16px 0 0;
+  padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+  box-shadow: 0 -10px 30px rgba(4, 14, 30, .3);
+}
+.modal-head { display: flex; align-items: center; gap: 8px; }
+.modal-head strong { flex: 1; font-size: 14.5px; color: var(--navy); }
+.modal-close {
+  flex: none; border: 0; background: #eef2f6; color: #4a6076;
+  width: 26px; height: 26px; border-radius: 50%; font-size: 15px; line-height: 1;
+}
+.modal-help { margin: 5px 0 8px; font-size: 11.5px; line-height: 1.55; color: var(--muted); }
+.modal-quote {
+  margin-bottom: 9px; padding: 8px 10px;
+  background: #f5f9fc; border-left: 3px solid #2e9e5b; border-radius: 0 8px 8px 0;
+  font-size: 12px; line-height: 1.55; color: #34495e;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  max-height: 120px; overflow-y: auto;
+}
+.modal-label { display: block; font-size: 11.5px; font-weight: 700; color: var(--navy); margin-bottom: 4px; }
+.modal-card textarea { font-size: 13px; padding: 8px 10px; }
+.modal-foot { display: flex; gap: 7px; justify-content: flex-end; margin-top: 10px; }
+.modal-ghost, .modal-primary {
+  border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 800;
+}
+.modal-ghost { border: 1px solid var(--line); background: #fff; color: var(--muted); }
+.modal-primary { border: 0; background: #2e9e5b; color: #fff; }
+.modal-primary:hover { background: #237c46; }
+.modal-primary:disabled { background: #cbd5e1; }
+
 /* 모바일 (390px 포함) */
 @media (max-width: 640px) {
   .app { box-shadow: none; }
@@ -817,6 +953,11 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
   .tool-btn.icon { padding: 3px 6px; font-size: 12.5px; }
   .feed-count { display: none; }
   .period-label { font-size: 11.5px; }
+  .thread-foot { margin-left: 38px; gap: 5px; }
+  .foot-btn { padding: 3px 9px; font-size: 11px; }
+  .quick-chip-btn, .quick-chip-add { padding: 3px 8px; font-size: 11px; }
+  .quick-edit { padding: 3px 7px; font-size: 10.5px; }
+  .followup-summary { -webkit-line-clamp: 3; }
   .period-sub { display: none; }
   .period-del { padding: 2px 6px; font-size: 10px; }
   .thread-kind { font-size: 10px; padding: 1px 6px; }
