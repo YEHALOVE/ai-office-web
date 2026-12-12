@@ -3,6 +3,6 @@
  * GOOGLE_CLIENT_ID: Google Cloud Console > OAuth 웹 클라이언트 ID
  */
 window.AI_OFFICE_CONFIG = {
-  RELAY_URL: "https://YOUR-RELAY.onrender.com",
-  GOOGLE_CLIENT_ID: "YOUR-GOOGLE-CLIENT-ID.apps.googleusercontent.com"
+  RELAY_URL: "https://ai-office-relay-b4l6.onrender.com",
+  GOOGLE_CLIENT_ID: "328217466275-gqfpfb8uavivp8fe9fqp6jh1e3go5lke.apps.googleusercontent.com"
 };
