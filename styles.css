@@ -225,6 +225,8 @@ html, body {
 }
 /* 채팅방 도구줄 안에서는 자기 줄을 쓴다 */
 .room-tools .meeting-members { margin-top: 0; flex: 1 1 100%; }
+/* 뱃지 다음 '지시 · 질문' 라벨 간격 */
+.meeting-members + .field-label { margin-top: 12px; }
 
 textarea {
   width: 100%;
