@@ -155,6 +155,14 @@
 
   var trash = [];
 
+  // ?empty=1 — 서버가 재배포로 비었고, 브라우저 보관함에만 지난 기록이 있는 상황
+  var params = new URLSearchParams(location.search);
+  var archivedSeed = [];
+  if (params.get('empty')) {
+    archivedSeed = items.slice(0, 4);
+    items = [];
+  }
+
   function json(data, status) {
     return Promise.resolve(new Response(JSON.stringify(data), {
       status: status || 200,
@@ -231,6 +239,11 @@
     localStorage.removeItem('ai-office-view');
     localStorage.removeItem('ai-office-stars');
     localStorage.removeItem('ai-office-archive-v1');
+    if (archivedSeed.length) {
+      localStorage.setItem('ai-office-archive-v1', JSON.stringify({
+        savedAt: new Date().toISOString(), items: archivedSeed
+      }));
+    }
     localStorage.removeItem('ai-office-deletes-v1');
   } catch (err) { /* ignore */ }
 })();

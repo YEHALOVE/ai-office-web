@@ -1873,10 +1873,10 @@
     var toggle = node('button', 'period-toggle');
     toggle.type = 'button';
     toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-    toggle.appendChild(node('span', 'period-caret', '▾'));
+    toggle.appendChild(node('span', 'period-caret', collapsed ? '▸' : '▾'));
     toggle.appendChild(node('span', 'period-label', group.period.label));
     if (group.period.sub) toggle.appendChild(node('span', 'period-sub', group.period.sub));
-    toggle.appendChild(node('span', 'period-count', group.threads.length + '건'));
+    toggle.appendChild(node('span', 'period-count', countItems(group.threads) + '건'));
     toggle.addEventListener('click', function () { togglePeriod(group.period); });
     head.appendChild(toggle);
     if (!state.showArchive) {
