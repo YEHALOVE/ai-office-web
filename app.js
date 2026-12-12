@@ -64,8 +64,10 @@
     composerCollapsed: false,
     // null=고른 적 없음 · true=접힘 · false=펼침
     composerPref: null,
-    // 대화가 있는 첫 동기화에서 한 번만 자동으로 접는다
+    // 대화가 있으면 첫 동기화에서 한 번만 자동으로 접는다
     autoCollapsed: false,
+    // 방금 보낸 말풍선이 바로 보이도록 다음 렌더에서 맨 아래로
+    forceBottom: false,
     timer: null,
     sending: false,
     stopping: false,
@@ -625,7 +627,10 @@
     el.login.classList.add('hidden');
     el.app.classList.remove('hidden');
     el.email.textContent = state.email;
-    if (el.input && !state.composerCollapsed) el.input.focus({ preventScroll: true });
+    // 입력창이 펼쳐 있고 화면이 넓을 때만 커서를 둔다(모바일에서 키보드가 올라오지 않게)
+    if (el.input && !state.composerCollapsed && window.innerWidth > 640) {
+      el.input.focus({ preventScroll: true });
+    }
     sync(true, true);
     loadHealth();
     restartPolling();
@@ -1121,7 +1126,8 @@
   function renderFeed() {
     var container = el.feed;
     if (!container) return;
-    var stick = container.scrollHeight - container.scrollTop - container.clientHeight < 60;
+    var stick = state.forceBottom ||
+      (container.scrollHeight - container.scrollTop - container.clientHeight < 60);
     container.innerHTML = '';
     var items = state.items.slice();
     if (!items.length) {
@@ -1146,6 +1152,7 @@
       container.appendChild(buildItem(item));
     });
     if (stick) container.scrollTop = container.scrollHeight;
+    state.forceBottom = false;
   }
 
   function render() {
@@ -1636,6 +1643,7 @@
 
     state.sending = true;
     el.send.disabled = true;
+    state.forceBottom = true;  // 방금 보낸 말풍선이 바로 보이게
 
     api(request.url, { method: 'POST', body: request.body })
       .then(function (data) {

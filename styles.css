@@ -178,7 +178,9 @@ button:focus-visible, textarea:focus-visible, input:focus-visible {
     radial-gradient(120% 60% at 20% 0%, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0) 60%),
     linear-gradient(180deg, var(--room-top) 0%, var(--room) 45%, var(--room-bottom) 100%);
   scroll-behavior: smooth;
+  scrollbar-width: none;
 }
+.feed::-webkit-scrollbar { width: 0; height: 0; }
 .feed-empty {
   max-width: 300px; margin: 9vh auto 0;
   padding: 16px 15px;
@@ -214,6 +216,12 @@ button:focus-visible, textarea:focus-visible, input:focus-visible {
   font-size: 12px; font-weight: 700; color: var(--room-meta-strong);
   margin: 0 0 3px 2px; letter-spacing: -.01em;
 }
+/* 발화자 이름은 아바타와 같은 색으로 — 한 방에 여러 AI가 있어도 한눈에 구분된다 */
+.row.muse .speaker { color: #b8500e; }
+.row.pickle .speaker { color: #1d7a45; }
+.row.gemini .speaker { color: #215b93; }
+.row.groq .speaker { color: #6228c4; }
+.row.zai .speaker { color: #0a5d74; }
 
 /* 말풍선 + 말풍선 바깥 메타(시각·상태·턴 배지) */
 .bubble-line { display: flex; align-items: flex-end; gap: 5px; min-width: 0; max-width: 100%; }
