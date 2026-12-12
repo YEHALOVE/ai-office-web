@@ -241,7 +241,7 @@
   function isoDay(p) { return p.y + '-' + two(p.m) + '-' + two(p.d); }
 
   function dayPeriod(p) {
-    return { key: 'D:' + isoDay(p), label: isoDay(p) + ' (' + DOW_NAMES[p.dow] + ')', sub: '', today: isToday(p), date: isoDay(p) };
+    return { key: 'D:' + isoDay(p), label: isoDay(p) + ' (' + DOW_NAMES[p.dow] + ')', sub: '', date: isoDay(p) };
   }
 
   /** 그 주의 월요일(주별 묶음 기준) — KST 날짜를 UTC로 다룬다. */
@@ -251,19 +251,19 @@
     return new Date(civil - ((dow + 6) % 7) * 86400000);
   }
 
+  /** 주별 묶음 — '12월 2주차'처럼 그 달 기준 주차(1일이 속한 주가 1주차). */
   function weekPeriod(p) {
+    var first = new Date(Date.UTC(p.y, p.m - 1, 1));
+    var offset = (first.getUTCDay() + 6) % 7;
+    var nth = Math.floor((p.d + offset - 1) / 7) + 1;
     var s = weekStart(p);
     var e = new Date(s.getTime() + 6 * 86400000);
-    var first = new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), 1));
-    var offset = (first.getUTCDay() + 6) % 7;
-    var nth = Math.floor((s.getUTCDate() + offset - 1) / 7) + 1;
     var sm = s.getUTCMonth() + 1;
     var em = e.getUTCMonth() + 1;
     return {
-      key: 'W:' + s.getUTCFullYear() + '-' + two(sm) + '-' + two(s.getUTCDate()),
-      label: sm + '월 ' + nth + '주차',
-      sub: two(sm) + '.' + two(s.getUTCDate()) + ' ~ ' + two(em) + '.' + two(e.getUTCDate()),
-      today: isToday(p)
+      key: 'W:' + p.y + '-' + two(p.m) + '-' + nth,
+      label: p.m + '월 ' + nth + '주차',
+      sub: two(sm) + '.' + two(s.getUTCDate()) + ' ~ ' + two(em) + '.' + two(e.getUTCDate())
     };
   }
 
@@ -271,8 +271,7 @@
     return {
       key: 'M:' + p.y + '-' + two(p.m),
       label: p.y + '년 ' + p.m + '월',
-      sub: '',
-      today: isToday(p)
+      sub: ''
     };
   }
 
@@ -282,16 +281,22 @@
     return dayPeriod(p);
   }
 
-  function isToday(p) {
+  /** 지금이 속한 기간의 키 — '오늘·이번 주·이번 달'만 기본으로 펼친다. */
+  function currentPeriodKey(mode) {
     var now = kst(new Date().toISOString());
-    return Boolean(now) && p.y === now.y && p.m === now.m && p.d === now.d;
+    if (!now) return '';
+    return periodOf(now, mode).key;
   }
 
-  /** 기간 묶음이 접혔는지 — 명시적으로 고른 적이 없으면 '오늘(이번 주·이번 달)'만 펼친다. */
+  function isCurrentPeriod(period) {
+    return period.key === currentPeriodKey(state.view);
+  }
+
+  /** 기간 묶음이 접혔는지 — 명시적으로 고른 적이 없으면 '오늘·이번 주·이번 달'만 펼친다. */
   function isCollapsed(period) {
     var map = state.collapsed[state.view] || {};
     if (map[period.key] !== undefined) return map[period.key];
-    return !period.today;
+    return !isCurrentPeriod(period);
   }
 
   function byCreated(a, b) {
@@ -1864,7 +1869,7 @@
   function buildPeriodNode(group) {
     var wrap = node('div', 'period');
     var collapsed = isCollapsed(group.period);
-    var head = node('div', 'period-head' + (collapsed ? ' collapsed' : '') + (group.period.today ? ' today' : ''));
+    var head = node('div', 'period-head' + (collapsed ? ' collapsed' : '') + (isCurrentPeriod(group.period) ? ' today' : ''));
     var toggle = node('button', 'period-toggle');
     toggle.type = 'button';
     toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
@@ -1974,7 +1979,7 @@
       threads.forEach(function (thread) {
         var when = kst(thread.at);
         var period = when ? periodOf(when, state.view)
-          : { key: state.view + ':unknown', label: '날짜 없음', sub: '', today: false };
+          : { key: state.view + ':unknown', label: '날짜 없음', sub: '' };
         if (!byKey[period.key]) {
           byKey[period.key] = { period: period, threads: [] };
           order.push(byKey[period.key]);

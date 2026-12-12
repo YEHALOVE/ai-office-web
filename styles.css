@@ -260,7 +260,7 @@ button:focus-visible, textarea:focus-visible, input:focus-visible {
   text-align: left; color: #2f4659;
 }
 .period-toggle:hover { background: rgba(255, 255, 255, .7); }
-.period-caret { flex: none; font-size: 10px; color: #5c7288; transition: transform .15s ease; }
+.period-caret { flex: none; font-size: 11.5px; line-height: 1; color: #3a5266; transition: transform .15s ease; }
 .period-head.collapsed .period-caret { transform: rotate(-90deg); }
 .period-label { font-size: 12px; font-weight: 800; color: #22384d; white-space: nowrap; }
 .period-sub { font-size: 10.5px; color: #6b8098; white-space: nowrap; }
