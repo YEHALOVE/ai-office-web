@@ -455,3 +455,11 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
   .bubble.rich { white-space: normal; }
   .rich-table { font-size: 12px; }
 }
+
+/* 그리드 카드가 긴 코드·표 때문에 가로로 늘어나지 않게 */
+.group-grid > .group-card { min-width: 0; }
+.group-body, .group-body .rich-p { min-width: 0; }
+.group-body .table-scroll, .group-body .code-card, .group-body .svg-preview { max-width: 100%; }
+.group-topic { overflow-wrap: anywhere; }
+.bubble.rich { min-width: 0; }
+.bubble.rich .table-scroll, .bubble.rich .code-card { max-width: 100%; }
