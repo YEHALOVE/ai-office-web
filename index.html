@@ -54,6 +54,11 @@
           <button class="pill small" type="button" data-turns="4">4턴</button>
           <button class="pill small" type="button" data-turns="6">6턴</button>
           <button class="pill small" type="button" data-turns="8">8턴</button>
+          <button class="pill small" type="button" data-turns="20">20턴</button>
+          <button class="pill small" type="button" data-turns="100">100턴</button>
+          <input class="turns-input" id="office-turns-custom" type="number" min="2" max="100" step="1"
+                 inputmode="numeric" placeholder="직접" aria-label="회의 턴 수 직접 입력 (2~100)"
+                 title="2~100 사이 숫자를 직접 입력">
         </div>
         <label class="field-label" for="office-input">지시 · 질문</label>
         <textarea id="office-input" rows="3" placeholder="피클 AI에게 한 가지만 물어보세요"></textarea>
@@ -76,6 +81,11 @@
           <button class="pill small" type="button" data-turns="4">4턴</button>
           <button class="pill small" type="button" data-turns="6">6턴</button>
           <button class="pill small" type="button" data-turns="8">8턴</button>
+          <button class="pill small" type="button" data-turns="20">20턴</button>
+          <button class="pill small" type="button" data-turns="100">100턴</button>
+          <input class="turns-input" id="room-turns-custom" type="number" min="2" max="100" step="1"
+                 inputmode="numeric" placeholder="직접" aria-label="회의 턴 수 직접 입력 (2~100)"
+                 title="2~100 사이 숫자를 직접 입력">
         </div>
         <div class="room-filter">
           <button id="btn-tidy" class="link" type="button">정리</button>

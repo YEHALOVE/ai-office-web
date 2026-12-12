@@ -185,6 +185,27 @@ html, body {
 .pill.small { padding: 6px 13px; font-size: 12.5px; }
 .pill.active { background: var(--brand); border-color: var(--brand); color: #fff; }
 
+/* 직접 입력 턴 수 (2~100) — 알약과 같은 높이·모양 */
+.turns-input {
+  width: 66px;
+  box-sizing: border-box;
+  border: 1px dashed #cbd5e1;
+  background: #fff;
+  color: #374151;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.turns-input::-webkit-outer-spin-button,
+.turns-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.turns-input::placeholder { color: #9ca3af; font-weight: 500; }
+.turns-input:focus { outline: 2px solid #c7d2fe; border-color: #a5b4fc; border-style: solid; }
+
 textarea {
   width: 100%;
   border: 1px solid var(--line);
@@ -387,6 +408,8 @@ textarea:focus { outline: 2px solid #c7d2fe; border-color: #a5b4fc; background: 
   .compose-card { padding: 12px; border-radius: 14px; }
   .bubble { max-width: 88%; font-size: 14px; }
   .pill { padding: 7px 14px; }
+  .pill.small { padding: 6px 11px; font-size: 12px; }
+  .turns-input { width: 60px; padding: 6px 8px; font-size: 12px; }
   .room-tools { gap: 8px; }
   .seg { padding: 7px 12px; }
   .login-card { padding: 24px 18px 20px; }

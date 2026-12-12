@@ -10,7 +10,9 @@
 
   var SESSION_KEY = 'ai-office-session';
   var TURNS_KEY = 'ai-office-meeting-turns';
-  var TURN_CHOICES = [4, 6, 8];
+  var TURN_CHOICES = [4, 6, 8, 20, 100];
+  var TURN_MIN = 2;
+  var TURN_MAX = 100;
   var OFFICE_POLL_MS = 25000;
   var ROOM_POLL_MS = 28000;
 
@@ -236,7 +238,7 @@
   // --------------------------------------------------------------- sync
   function sync(quiet) {
     if (!state.token) return Promise.resolve();
-    return api('/api/muse-chat/feed?limit=100')
+    return api('/api/muse-chat/feed?limit=200')
       .then(function (data) {
         state.items = Array.isArray(data.items) ? data.items : [];
         render();
@@ -357,14 +359,22 @@
   function readTurns() {
     try {
       var raw = parseInt(sessionStorage.getItem(TURNS_KEY) || '', 10);
-      if (TURN_CHOICES.indexOf(raw) > -1) return raw;
+      if (isFinite(raw) && raw >= TURN_MIN && raw <= TURN_MAX) return raw;
     } catch (err) { /* ignore */ }
     return 4;
   }
 
+  function clampTurns(value) {
+    var turns = parseInt(value, 10);
+    if (!isFinite(turns)) return 4;
+    if (turns < TURN_MIN) return TURN_MIN;
+    if (turns > TURN_MAX) return TURN_MAX;
+    return turns;
+  }
+
   function writeTurns(turns) {
-    state.meetingTurns = turns;
-    try { sessionStorage.setItem(TURNS_KEY, String(turns)); } catch (err) { /* ignore */ }
+    state.meetingTurns = clampTurns(turns);
+    try { sessionStorage.setItem(TURNS_KEY, String(state.meetingTurns)); } catch (err) { /* ignore */ }
   }
 
   function paintPills(container, activeValue) {
@@ -374,14 +384,67 @@
     });
   }
 
+  /** 턴 알약 5개와 직접 입력칸을 현재 회의 턴 수에 맞춘다. */
+  function paintTurns(container) {
+    if (!container) return;
+    var active = String(state.meetingTurns);
+    Array.prototype.forEach.call(container.querySelectorAll('[data-turns]'), function (node2) {
+      node2.classList.toggle('active', node2.getAttribute('data-turns') === active);
+    });
+    var custom = container.querySelector('.turns-input');
+    if (custom && document.activeElement !== custom) {
+      custom.value = TURN_CHOICES.indexOf(state.meetingTurns) > -1 ? '' : String(state.meetingTurns);
+    }
+  }
+
+  /** 직접 입력칸 값을 반영한다. commit=false면 범위 안의 값만 바로 적용한다. */
+  function applyCustomTurns(container, commit) {
+    var custom = container.querySelector('.turns-input');
+    if (!custom) return;
+    var raw = String(custom.value || '').trim();
+    if (!raw) {
+      if (commit) { writeTurns(4); paintTurns(container); updatePlaceholders(); }
+      return;
+    }
+    var parsed = parseInt(raw, 10);
+    if (isFinite(parsed) && parsed >= TURN_MIN && parsed <= TURN_MAX) {
+      writeTurns(parsed);
+      updatePlaceholders();
+      return;
+    }
+    if (commit) { writeTurns(parsed); paintTurns(container); updatePlaceholders(); }
+  }
+
+  /** 턴 알약·직접 입력 이벤트 (비서실 지시 탭과 채팅방 공통). */
+  function wireTurns(container) {
+    if (!container) return;
+    container.addEventListener('click', function (event) {
+      var pill = event.target.closest('[data-turns]');
+      if (!pill) return;
+      writeTurns(parseInt(pill.getAttribute('data-turns'), 10));
+      updatePlaceholders();
+    });
+    ['input', 'change'].forEach(function (type) {
+      container.addEventListener(type, function (event) {
+        if (!event.target.classList || !event.target.classList.contains('turns-input')) return;
+        applyCustomTurns(container, type === 'change');
+      });
+    });
+    container.addEventListener('blur', function (event) {
+      if (event.target.classList && event.target.classList.contains('turns-input')) {
+        applyCustomTurns(container, true);
+      }
+    }, true);
+  }
+
   function updatePlaceholders() {
     var officeMeeting = state.officeTarget === 'meeting';
     el.officeTurns.classList.toggle('hidden', !officeMeeting);
-    paintPills(el.officeTurns, state.meetingTurns);
+    paintTurns(el.officeTurns);
 
     if (officeMeeting) {
       el.officeInput.placeholder = state.meetingTurns + '턴 회의 주제를 입력하세요 · 뮤즈가 먼저 답해요';
-      el.officeHint.textContent = state.meetingTurns + '턴 회의 · 뮤즈 → 피클 → 뮤즈 → 피클';
+      el.officeHint.textContent = state.meetingTurns + '턴 회의 · 뮤즈 → 피클 순서로 진행';
     } else if (state.officeTarget === 'muse') {
       el.officeInput.placeholder = '메타 뮤즈에게 한 가지만 물어보세요';
       el.officeHint.textContent = '뮤즈가 60초마다 확인해요';
@@ -392,7 +455,7 @@
 
     var roomMeeting = state.roomMode === 'meeting';
     el.roomTurns.classList.toggle('hidden', !roomMeeting);
-    paintPills(el.roomTurns, state.meetingTurns);
+    paintTurns(el.roomTurns);
     paintPills(el.officeTargets, state.officeTarget);
     paintPills(el.roomMode, state.roomMode);
 
@@ -400,7 +463,7 @@
       ? state.meetingTurns + '턴 회의 주제를 입력하세요 · 뮤즈가 먼저 답해요'
       : '피클 AI에게 한 가지만 물어보세요';
     el.roomHint.textContent = roomMeeting
-      ? state.meetingTurns + '턴 회의 · 뮤즈 → 피클 → 뮤즈 → 피클 (최대 10턴)'
+      ? state.meetingTurns + '턴 회의 · 뮤즈 → 피클 → 뮤즈 → 피클 (최대 100턴)'
       : '1회 질문 · 피클이 5분 안에 확인해요';
     el.btnTidy.classList.toggle('off', state.compact);
     el.btnUndo.classList.toggle('off', !state.compact);
@@ -471,13 +534,6 @@
       updatePlaceholders();
     });
 
-    el.officeTurns.addEventListener('click', function (event) {
-      var pill = event.target.closest('[data-turns]');
-      if (!pill) return;
-      writeTurns(parseInt(pill.getAttribute('data-turns'), 10));
-      updatePlaceholders();
-    });
-
     el.roomMode.addEventListener('click', function (event) {
       var seg = event.target.closest('[data-mode]');
       if (!seg) return;
@@ -486,12 +542,9 @@
       render();
     });
 
-    el.roomTurns.addEventListener('click', function (event) {
-      var pill = event.target.closest('[data-turns]');
-      if (!pill) return;
-      writeTurns(parseInt(pill.getAttribute('data-turns'), 10));
-      updatePlaceholders();
-    });
+    // 턴 알약(4·6·8·20·100) + 직접 입력칸 (2~100)
+    wireTurns(el.officeTurns);
+    wireTurns(el.roomTurns);
 
     el.officeSend.addEventListener('click', function () {
       sendMessage(el.officeInput.value, state.officeTarget, el.officeInput);
