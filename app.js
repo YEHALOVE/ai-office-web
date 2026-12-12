@@ -382,9 +382,9 @@
     try { sessionStorage.setItem(TURNS_KEY, String(state.meetingTurns)); } catch (err) { /* ignore */ }
   }
 
-  /** 회의 구성원·순서 안내 문구 */
+  /** 회의 구성원·순서 안내 문구 (구성원 이름은 안내 뱃지가 보여 준다) */
   function meetingChain() {
-    return MEETING_MEMBERS;
+    return '3자 토론';
   }
 
   function paintPills(container, activeValue) {
@@ -453,7 +453,7 @@
     paintTurns(el.officeTurns);
 
     if (officeMeeting) {
-      el.officeInput.placeholder = state.meetingTurns + '턴 3자 회의 주제를 입력하세요 · 제미나이가 먼저 답해요';
+      el.officeInput.placeholder = state.meetingTurns + '턴 회의 주제를 입력하세요 · 제미나이가 먼저 답해요';
       el.officeHint.textContent = state.meetingTurns + '턴 회의 · ' + meetingChain();
     } else if (state.officeTarget === 'muse') {
       el.officeInput.placeholder = '메타 뮤즈에게 한 가지만 물어보세요';
@@ -473,7 +473,7 @@
     paintPills(el.roomMode, state.roomMode);
 
     el.roomInput.placeholder = roomMeeting
-      ? state.meetingTurns + '턴 3자 회의 주제를 입력하세요 · 제미나이가 먼저 답해요'
+      ? state.meetingTurns + '턴 회의 주제를 입력하세요 · 제미나이가 먼저 답해요'
       : '피클 AI에게 한 가지만 물어보세요';
     el.roomHint.textContent = roomMeeting
       ? state.meetingTurns + '턴 회의 · ' + meetingChain() + ' (최대 100턴)'
