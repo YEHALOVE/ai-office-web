@@ -93,7 +93,9 @@ html, body {
 
 /* ------------------------------------------------------------------ app */
 .app {
-  min-height: 100dvh;
+  /* 피드만 안에서 스크롤하고 입력장은 화면 아래에 붙인다(이미지로 말풍선이 커져도 안전) */
+  height: 100dvh;
+  overflow: hidden;
   max-width: 720px;
   margin: 0 auto;
   display: flex;
