@@ -14,7 +14,7 @@
     document.body.style.margin = '0';
     document.body.style.background = '#64748b';
     var frame = document.createElement('iframe');
-    frame.src = 'preview.html?inner=1&v=' + Date.now();
+    frame.src = 'preview.html?inner=1' + (params.get('empty') ? '&empty=1' : '') + '&v=' + Date.now();
     frame.style.cssText = 'width:390px;height:844px;border:0;display:block;margin:0 auto;background:#bacee0';
     document.body.appendChild(frame);
     document.title = '390px 미리보기';
