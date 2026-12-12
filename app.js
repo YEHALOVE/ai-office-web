@@ -70,6 +70,8 @@
   // 자동 동기화 간격 — 3초마다 가볍게 /api/muse-chat/feed 만 받아 거의 실시간으로 맞춘다.
   // (health 는 처음 한 번 + 수동 새로고침 때만)
   var POLL_MS = 3000;
+  // 화면 밖(탭 숨김)에는 천천히 — 피클 답변이 와도 알림은 받을 수 있게
+  var HIDDEN_POLL_MS = 15000;
   // 첨부 이미지: 긴 변 1024px · JPEG 0.78 로 줄여 보낸다(서버 상한 1,500,000자).
   var IMAGE_MAX_SIDE = 1024;
   var IMAGE_QUALITY = 0.78;
@@ -115,6 +117,8 @@
     sending: false,
     stopping: false,
     refreshing: false,
+    // 화면 밖에서 도는 느린 폴링 타이머(알림용)
+    hiddenTimer: null,
     booted: false,
     // 진행 중인 feed 요청(3초 폴링이 겹칠 때 중복 호출을 막는 in-flight 가드)
     syncing: null,
@@ -685,6 +689,7 @@
     state.renderKey = '';
     try { sessionStorage.removeItem(SESSION_KEY); } catch (err) { /* ignore */ }
     if (state.timer) { clearInterval(state.timer); state.timer = null; }
+    if (state.hiddenTimer) { clearInterval(state.hiddenTimer); state.hiddenTimer = null; }
   }
 
   // ---------------------------------------------------------------- api
@@ -823,7 +828,8 @@
   function restartPolling() {
     if (state.timer) clearInterval(state.timer);
     state.timer = null;
-    // 탭이 화면에 없으면 멈춘다(돌아오면 visibilitychange 가 즉시 한 번 동기화)
+    if (state.hiddenTimer) { clearInterval(state.hiddenTimer); state.hiddenTimer = null; }
+    // 탭이 화면에 없으면 느린 폴링만 남긴다(새 답변 알림은 계속 받는다)
     if (document.hidden || !state.token) return;
     state.timer = setInterval(function () { sync(true); }, POLL_MS);
   }
@@ -3602,8 +3608,12 @@
 
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
-        // 화면에서 벗어나면 폴링을 멈춘다
+        // 화면에서 벗어나면 빠른 폴링을 멈추고 15초에 한 번만 받는다(새 답변 알림용)
         if (state.timer) { clearInterval(state.timer); state.timer = null; }
+        if (state.hiddenTimer) clearInterval(state.hiddenTimer);
+        state.hiddenTimer = state.token
+          ? setInterval(function () { sync(true); }, HIDDEN_POLL_MS)
+          : null;
         return;
       }
       clearNewReplyTitle();
