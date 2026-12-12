@@ -10,6 +10,8 @@
   --pickle-line: #b2ebf2;
   --muse: #f3e5f5;
   --muse-line: #e1bee7;
+  --gemini: #e0f2fe;
+  --gemini-line: #bae6fd;
   --brand: #111827;
   --accent: #2563eb;
   --radius: 16px;
@@ -206,6 +208,32 @@ html, body {
 .turns-input::placeholder { color: #9ca3af; font-weight: 500; }
 .turns-input:focus { outline: 2px solid #c7d2fe; border-color: #a5b4fc; border-style: solid; }
 
+/* 제미나이 포함 (3자 회의) 체크박스 */
+.gemini-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #075985;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 999px;
+  padding: 5px 12px 5px 9px;
+  cursor: pointer;
+  user-select: none;
+  max-width: 100%;
+}
+.gemini-toggle input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #0284c7;
+  flex: none;
+}
+.gemini-toggle span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 textarea {
   width: 100%;
   border: 1px solid var(--line);
@@ -330,6 +358,13 @@ textarea:focus { outline: 2px solid #c7d2fe; border-color: #a5b4fc; background: 
   border: 1px solid var(--muse-line);
   border-radius: 16px 16px 16px 5px;
 }
+/* 제미나이: 하늘/파랑 계열 */
+.row.agent.gemini .bubble {
+  background: var(--gemini);
+  border: 1px solid var(--gemini-line);
+  border-radius: 16px 16px 16px 5px;
+}
+.row.agent.gemini .speaker { color: #0369a1; font-weight: 700; }
 
 .chip {
   display: inline-block;

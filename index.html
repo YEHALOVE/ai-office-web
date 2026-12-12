@@ -48,6 +48,7 @@
         <div class="pills" id="office-targets">
           <button class="pill active" type="button" data-target="pickle">피클</button>
           <button class="pill" type="button" data-target="muse">뮤즈</button>
+          <button class="pill" type="button" data-target="gemini">제미나이</button>
           <button class="pill" type="button" data-target="meeting">자동 회의</button>
         </div>
         <div class="pills turns hidden" id="office-turns">
@@ -60,6 +61,10 @@
                  inputmode="numeric" placeholder="직접" aria-label="회의 턴 수 직접 입력 (2~100)"
                  title="2~100 사이 숫자를 직접 입력">
         </div>
+        <label class="gemini-toggle hidden" id="office-gemini-toggle">
+          <input type="checkbox" id="office-include-gemini">
+          <span>💎 제미나이 포함 · 3자 회의</span>
+        </label>
         <label class="field-label" for="office-input">지시 · 질문</label>
         <textarea id="office-input" rows="3" placeholder="피클 AI에게 한 가지만 물어보세요"></textarea>
         <div class="compose-actions">
@@ -87,6 +92,10 @@
                  inputmode="numeric" placeholder="직접" aria-label="회의 턴 수 직접 입력 (2~100)"
                  title="2~100 사이 숫자를 직접 입력">
         </div>
+        <label class="gemini-toggle hidden" id="room-gemini-toggle">
+          <input type="checkbox" id="room-include-gemini">
+          <span>💎 제미나이 포함 · 3자 회의</span>
+        </label>
         <div class="room-filter">
           <button id="btn-tidy" class="link" type="button">정리</button>
           <button id="btn-undo" class="link" type="button">되돌리기</button>
