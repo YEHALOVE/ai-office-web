@@ -18,14 +18,20 @@
   // 발화자 이름·말풍선 색 구분
   var SPEAKERS = { pickle: '피클 AI', gemini: '제미나이', groq: 'Groq', zai: 'Z.ai' };
   var AGENTS = { pickle: 'pickle', gemini: 'gemini', groq: 'groq', zai: 'zai' };
-  var OFFICE_POLL_MS = 25000;
-  var ROOM_POLL_MS = 28000;
+  // 자동 동기화 간격 — 3초마다 가볍게 /api/muse-chat/feed 만 받아 거의 실시간으로 맞춘다.
+  // (health 는 처음 한 번 + 수동 새로고침 때만)
+  var POLL_MS = 3000;
+  // 첨부 이미지: 긴 변 1024px · JPEG 0.78 로 줄여 보낸다(서버 상한 1,500,000자).
+  var IMAGE_MAX_SIDE = 1024;
+  var IMAGE_QUALITY = 0.78;
+  var IMAGE_MAX_CHARS = 1400000;
+  var IMAGE_DEFAULT_TEXT = '이 이미지를 보고 답해 주세요';
+  var TRANSPARENT_PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
   var state = {
     token: '',
     email: '',
     items: [],
-    ackedIds: {},
     officeTarget: 'pickle',
     roomMode: 'once',
     meetingTurns: 4,
@@ -35,6 +41,18 @@
     sending: false,
     refreshing: false,
     booted: false,
+    // 진행 중인 feed 요청(3초 폴링이 겹칠 때 중복 호출을 막는 in-flight 가드)
+    syncing: null,
+    // 진행 중에 강제 동기화가 요청됐으면 끝난 뒤 한 번 더 맞춘다
+    syncForce: false,
+    // 지난 렌더의 피드 지문 — 같으면 DOM을 다시 그리지 않는다(깜박임·스크롤 튐 방지)
+    renderKey: '',
+    // 첨부 이미지: 항목 id → data URL (한 번만 받아 캐시)
+    images: {},
+    imagePending: {},
+    imageFailed: {},
+    // 화면별로 고른 첨부 이미지
+    attachments: { office: null, room: null },
     // true=Groq 포함, false=서버에 GROQ_API_KEY 없음, null=아직 모름(포함으로 본다)
     groqOn: null,
     // true=Z.ai 포함, false=서버에 ZAI_API_KEY 없음, null=아직 모름(포함으로 본다)
@@ -141,7 +159,10 @@
     state.token = '';
     state.email = '';
     state.items = [];
-    state.ackedIds = {};
+    state.images = {};
+    state.imagePending = {};
+    state.imageFailed = {};
+    state.renderKey = '';
     try { sessionStorage.removeItem(SESSION_KEY); } catch (err) { /* ignore */ }
     if (state.timer) { clearInterval(state.timer); state.timer = null; }
   }
@@ -253,7 +274,7 @@
     el.app.classList.remove('hidden');
     el.email.textContent = state.email;
     (state.activeTab === 'room' ? el.roomInput : el.officeInput).focus({ preventScroll: true });
-    sync(true);
+    sync(true, true);
     loadHealth();
     restartPolling();
   }
@@ -275,8 +296,10 @@
 
   function restartPolling() {
     if (state.timer) clearInterval(state.timer);
-    var period = state.activeTab === 'room' ? ROOM_POLL_MS : OFFICE_POLL_MS;
-    state.timer = setInterval(function () { sync(true); }, period);
+    state.timer = null;
+    // 탭이 화면에 없으면 멈춘다(돌아오면 visibilitychange 가 즉시 한 번 동기화)
+    if (document.hidden || !state.token) return;
+    state.timer = setInterval(function () { sync(true); }, POLL_MS);
   }
 
   function switchTab(tab) {
@@ -320,7 +343,7 @@
   function manualRefresh() {
     if (state.refreshing || !state.token) return;
     setRefreshing(true);
-    Promise.all([sync(true), loadHealth()])
+    Promise.all([sync(true, true), loadHealth()])
       .then(function (results) {
         if (results[0] === false) {
           toast('새로고침하지 못했어요. 네트워크를 확인하고 다시 눌러 주세요.');
@@ -334,34 +357,49 @@
       .then(function () { setRefreshing(false); });
   }
 
-  function sync(quiet) {
+  function sync(quiet, force) {
     if (!state.token) return Promise.resolve(false);
-    return api('/api/muse-chat/feed?limit=200')
+    // 이전 feed 요청이 아직 응답 대기 중이면 새로 쏘지 않는다(3초 폴링 안전장치)
+    if (state.syncing) {
+      if (force) state.syncForce = true;  // 끝난 뒤 한 번 더 맞춘다
+      return state.syncing;
+    }
+    state.syncing = api('/api/muse-chat/feed?limit=200')
       .then(function (data) {
         state.items = Array.isArray(data.items) ? data.items : [];
-        render();
+        var key = feedKey();
+        // 내용이 그대로면 다시 그리지 않는다(포커스·스크롤·첨부 미리보기가 튀지 않게)
+        if (force || key !== state.renderKey) {
+          state.renderKey = key;
+          render();
+        }
         markSynced();
-        ackVisible();
+        loadBubbleImages();
         return true;
       })
       .catch(function (err) {
         if (err.code === 'unauthorized') return false;
         if (!quiet) toast('동기화 실패: ' + err.message);
         return false;
+      })
+      .then(function (result) {
+        state.syncing = null;
+        if (state.syncForce) {
+          state.syncForce = false;
+          return sync(true, true);
+        }
+        return result;
       });
+    return state.syncing;
   }
 
-  function ackVisible() {
-    var pendingIds = [];
-    state.items.forEach(function (item) {
-      if (!item.acked && !state.ackedIds[item.id]) pendingIds.push(item.id);
-    });
-    if (!pendingIds.length) return;
-    pendingIds.slice(0, 50).forEach(function (id) { state.ackedIds[id] = true; });
-    api('/api/muse-chat/ack', { method: 'POST', body: { ids: pendingIds.slice(0, 50) } })
-      .catch(function () {
-        pendingIds.forEach(function (id) { delete state.ackedIds[id]; });
-      });
+  /** 피드 지문 — 항목이 하나라도 바뀌면 달라진다. */
+  function feedKey() {
+    try {
+      return JSON.stringify(state.items);
+    } catch (err) {
+      return String(Date.now());
+    }
   }
 
   // ------------------------------------------------------------- render
@@ -372,15 +410,89 @@
     return created;
   }
 
-  function bubbleRow(kind, text, chip, speaker) {
+  function bubbleRow(kind, text, chip, speaker, item) {
     var row = node('div', 'row ' + kind);
     if (kind.indexOf('me') !== 0) {
       row.appendChild(node('div', 'speaker', speaker || '메타 뮤즈'));
     }
-    var bubble = node('div', 'bubble', text);
+    var bubble = node('div', 'bubble');
+    if (item && item.has_image) bubble.appendChild(bubbleImage(item));
+    if (text) bubble.appendChild(document.createTextNode(text));
     if (chip) bubble.appendChild(node('span', 'chip', chip));
     row.appendChild(bubble);
     return row;
+  }
+
+  /** 말풍선 속 첨부 이미지 — 눌리면 크게 보기(라이트박스) */
+  function bubbleImage(item) {
+    var img = node('img', 'bubble-image' + (state.images[item.id] ? '' : ' loading'));
+    img.alt = '첨부 이미지';
+    img.setAttribute('data-image-id', item.id);
+    img.src = state.images[item.id] || TRANSPARENT_PIXEL;
+    img.addEventListener('click', function () {
+      if (state.images[item.id]) {
+        openLightbox(state.images[item.id]);
+        return;
+      }
+      ensureImage(item.id, function (url) { openLightbox(url); });
+    });
+    return img;
+  }
+
+  /** 항목의 이미지를 한 번만 받아 캐시하고, 화면에 그려진 img 를 군데군데 채운다. */
+  function ensureImage(id, done) {
+    if (!id) return;
+    if (state.images[id]) {
+      if (done) done(state.images[id]);
+      return;
+    }
+    if (state.imagePending[id] || state.imageFailed[id]) return;
+    state.imagePending[id] = true;
+    fetch(RELAY_URL + '/api/muse-chat/image/' + encodeURIComponent(id), {
+      headers: state.token ? { Authorization: 'Bearer ' + state.token } : {}
+    })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) {
+        var url = data && data.image_data_url ? data.image_data_url : '';
+        if (!url) throw new Error('no image');
+        state.images[id] = url;
+        delete state.imagePending[id];
+        paintBubbleImage(id, url);
+        if (done) done(url);
+      })
+      .catch(function () {
+        delete state.imagePending[id];
+        state.imageFailed[id] = true;
+      });
+  }
+
+  function paintBubbleImage(id, url) {
+    Array.prototype.forEach.call(
+      document.querySelectorAll('[data-image-id="' + id + '"]'),
+      function (img) {
+        img.classList.remove('loading');
+        img.src = url;
+      }
+    );
+  }
+
+  /** 이번 피드에 있는 첨부 이미지 중 아직 안 받은 것만 받는다. */
+  function loadBubbleImages() {
+    state.items.forEach(function (item) {
+      if (item && item.has_image) ensureImage(item.id);
+    });
+  }
+
+  function openLightbox(url) {
+    if (!el.lightbox || !url) return;
+    el.lightboxImg.src = url;
+    el.lightbox.classList.remove('hidden');
+  }
+
+  function closeLightbox() {
+    if (!el.lightbox) return;
+    el.lightbox.classList.add('hidden');
+    el.lightboxImg.removeAttribute('src');
   }
 
   function badgeLine(text) {
@@ -400,7 +512,7 @@
     var turnChip = meeting ? '자동 회의 ' + item.turn_index + '/' + item.max_turns : '';
 
     if (item.origin === 'user') {
-      frag.appendChild(bubbleRow('me', stripHeader(item.message), turnChip));
+      frag.appendChild(bubbleRow('me', stripHeader(item.message), turnChip, '', item));
       if (item.status === 'pending' && !compact) {
         frag.appendChild(statusLine('다음 답변을 기다려요 · ' + speakerName(item.source)));
       }
@@ -591,15 +703,130 @@
     el.btnUndo.classList.toggle('off', !state.compact);
   }
 
-  function sendMessage(text, target, input) {
+  // ------------------------------------------------------- 이미지 첨부
+  function setAttachPreview(which, att) {
+    var preview = el[which + 'AttachPreview'];
+    var thumb = el[which + 'AttachThumb'];
+    var name = el[which + 'AttachName'];
+    if (!preview) return;
+    if (!att) {
+      preview.classList.add('hidden');
+      if (thumb) thumb.removeAttribute('src');
+      if (name) name.textContent = '';
+      return;
+    }
+    if (thumb) thumb.src = att.dataUrl;
+    if (name) name.textContent = att.name || '이미지';
+    preview.classList.remove('hidden');
+  }
+
+  function clearAttachment(which) {
+    state.attachments[which] = null;
+    var input = el[which + 'File'];
+    if (input) input.value = '';
+    setAttachPreview(which, null);
+  }
+
+  /** 긴 변 1024px·JPEG 0.78 로 줄인 data URL 을 만든다(너무 크면 단계적으로 더 줄임). */
+  function prepareImage(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//.test(file.type || '')) {
+        reject(new Error('이미지 파일만 보낼 수 있어요.'));
+        return;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        reject(new Error('이미지가 너무 커요 (25MB 이하).'));
+        return;
+      }
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('이미지를 읽지 못했어요.')); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error('이미지를 열지 못했어요.')); };
+        img.onload = function () {
+          var attempts = [
+            { side: IMAGE_MAX_SIDE, quality: IMAGE_QUALITY },
+            { side: IMAGE_MAX_SIDE, quality: 0.66 },
+            { side: 900, quality: 0.6 },
+            { side: 768, quality: 0.55 }
+          ];
+          var result = '';
+          for (var i = 0; i < attempts.length; i += 1) {
+            result = drawResized(img, attempts[i].side, attempts[i].quality);
+            if (result && result.length <= IMAGE_MAX_CHARS) break;
+          }
+          if (!result || result.length > IMAGE_MAX_CHARS) {
+            reject(new Error('이미지를 충분히 줄이지 못했어요. 다른 사진으로 해 주세요.'));
+            return;
+          }
+          resolve({ dataUrl: result, name: oneLine(file.name || '이미지', 24) });
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function drawResized(img, maxSide, quality) {
+    var width = img.naturalWidth || img.width;
+    var height = img.naturalHeight || img.height;
+    if (!width || !height) return '';
+    var scale = Math.min(1, maxSide / Math.max(width, height));
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return '';
+    // 투명 PNG 를 JPEG 로 바꾸면 검게 나오므로 흰 바탕을 깖다
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    try {
+      return canvas.toDataURL('image/jpeg', quality);
+    } catch (err) {
+      return '';
+    }
+  }
+
+  function pickImage(which, file) {
+    if (!file) return;
+    toast('이미지를 준비하는 중이에요…');
+    prepareImage(file)
+      .then(function (att) {
+        state.attachments[which] = att;
+        setAttachPreview(which, att);
+        toast('이미지를 첨부했어요 · 보내기를 누르면 함께 전달돼요');
+      })
+      .catch(function (err) { toast(err.message || '이미지를 첨부하지 못했어요.'); });
+  }
+
+  function wireAttach(which) {
+    var pick = el[which + 'AttachBtn'];
+    var input = el[which + 'File'];
+    var cancel = el[which + 'AttachCancel'];
+    if (!pick || !input) return;
+    pick.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      input.value = '';
+      pickImage(which, file);
+    });
+    if (cancel) cancel.addEventListener('click', function () { clearAttachment(which); });
+    setAttachPreview(which, state.attachments[which]);
+  }
+
+  function sendMessage(text, target, input, which) {
+    var attachment = state.attachments[which] || null;
     var message = String(text || '').trim();
-    if (!message) { toast('보낼 내용을 적어 주세요.'); return; }
+    if (!message && !attachment) { toast('보낼 내용을 적어 주세요.'); return; }
+    if (!message) message = IMAGE_DEFAULT_TEXT;  // 이미지만 보내도 기본 문구로 전달
     if (state.sending) return;
     state.sending = true;
     el.officeSend.disabled = true;
     el.roomSend.disabled = true;
 
     var body = { message: message, target: target };
+    if (attachment) body.image_data_url = attachment.dataUrl;
     if (target === 'meeting') {
       body.meeting_turns = state.meetingTurns;
       // 화면에서 고를 것이 없다 — 자동 회의는 키가 있는 AI 멤버를 모두 넣는다
@@ -609,14 +836,19 @@
     }
 
     api('/api/muse-chat/send-signal', { method: 'POST', body: body })
-      .then(function () {
+      .then(function (data) {
         input.value = '';
-        return sync(true);
+        if (attachment) {
+          // 방금 보낸 이미지는 다시 받지 않고 바로 그린다
+          var sent = data && data.item;
+          if (sent && sent.id && sent.image_data_url) state.images[sent.id] = sent.image_data_url;
+          clearAttachment(which);
+        }
+        return sync(true, true);
       })
       .then(function () {
-        // 제미나이는 1~2초 만에 답하므로 바로 한 번 더 받아 온다
-        setTimeout(function () { sync(true); }, 2500);
-        setTimeout(function () { sync(true); }, 7000);
+        // 바로 답하는 AI를 위해 짧게 한 번 더 맞춘다(3초 폴링이 나머지를 따라온다)
+        setTimeout(function () { sync(true); }, 1200);
       })
       .catch(function (err) {
         if (err.code !== 'unauthorized') toast('보내지 못했어요: ' + err.message);
@@ -657,6 +889,21 @@
     el.btnUndo = $('btn-undo');
     el.refreshBtn = $('refresh-btn');
     el.syncTime = $('sync-time');
+    el.officeAttachBtn = $('office-attach-btn');
+    el.officeFile = $('office-file');
+    el.officeAttachPreview = $('office-attach-preview');
+    el.officeAttachThumb = $('office-attach-thumb');
+    el.officeAttachName = $('office-attach-name');
+    el.officeAttachCancel = $('office-attach-cancel');
+    el.roomAttachBtn = $('room-attach-btn');
+    el.roomFile = $('room-file');
+    el.roomAttachPreview = $('room-attach-preview');
+    el.roomAttachThumb = $('room-attach-thumb');
+    el.roomAttachName = $('room-attach-name');
+    el.roomAttachCancel = $('room-attach-cancel');
+    el.lightbox = $('lightbox');
+    el.lightboxImg = $('lightbox-img');
+    el.lightboxClose = $('lightbox-close');
 
     state.meetingTurns = readTurns();
 
@@ -686,11 +933,23 @@
     // 자동 회의는 언제나 키가 있는 AI 멤버 전원(최대 5자) — 체크박스 없이 안내 뱃지만 보여 준다
 
     el.officeSend.addEventListener('click', function () {
-      sendMessage(el.officeInput.value, state.officeTarget, el.officeInput);
+      sendMessage(el.officeInput.value, state.officeTarget, el.officeInput, 'office');
     });
     el.roomSend.addEventListener('click', function () {
       var target = state.roomMode === 'meeting' ? 'meeting' : 'pickle';
-      sendMessage(el.roomInput.value, target, el.roomInput);
+      sendMessage(el.roomInput.value, target, el.roomInput, 'room');
+    });
+
+    wireAttach('office');
+    wireAttach('room');
+
+    if (el.lightbox) {
+      el.lightbox.addEventListener('click', function (event) {
+        if (event.target === el.lightbox || event.target === el.lightboxClose) closeLightbox();
+      });
+    }
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') closeLightbox();
     });
 
     [el.officeInput, el.roomInput].forEach(function (box) {
@@ -717,7 +976,14 @@
     if (el.refreshBtn) el.refreshBtn.addEventListener('click', manualRefresh);
 
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden && state.token) sync(true);
+      if (document.hidden) {
+        // 화면에서 벗어나면 폴링을 멈춘다
+        if (state.timer) { clearInterval(state.timer); state.timer = null; }
+        return;
+      }
+      if (!state.token) return;
+      restartPolling();
+      sync(true, true);  // 돌아오면 즉시 한 번 맞춘다
     });
   }
 
