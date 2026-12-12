@@ -343,6 +343,7 @@
   function manualRefresh() {
     if (state.refreshing || !state.token) return;
     setRefreshing(true);
+    state.imageFailed = {};  // 일시적으로 못 받은 썸네일도 다시 시도한다
     Promise.all([sync(true, true), loadHealth()])
       .then(function (results) {
         if (results[0] === false) {
