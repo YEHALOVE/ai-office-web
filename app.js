@@ -15,6 +15,18 @@
   var TURNS_KEY = 'ai-office-meeting-turns';
   var SETTINGS_KEY = 'ai-office-settings';
   var COMPOSER_KEY = 'ai-office-composer';
+  // 새 기능: 보기 방식 · ⭐ 중요 · 브라우저 보관함 · 삭제 내역 — 모두 브라우저에만 저장
+  var VIEW_KEY = 'ai-office-view';
+  var STARS_KEY = 'ai-office-stars';
+  var ARCHIVE_KEY = 'ai-office-archive-v1';
+  var DELETES_KEY = 'ai-office-deletes-v1';
+  var VIEWS = ['all', 'day', 'week', 'month'];
+  var VIEW_NAMES = { all: '전체', day: '일별', week: '주별', month: '월별' };
+  // 서버와 같은 Asia/Seoul 기준으로 날짜를 묶는다(기기 시간대와 상관없이).
+  var KST_OFFSET = 9 * 3600 * 1000;
+  var DOW_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+  var ARCHIVE_MAX_CHARS = 2200000;
+  var ARCHIVE_MAX_ITEMS = 1200;
   var TURN_CHOICES = [4, 6, 8, 20, 100];
   var TURN_MIN = 2;
   var TURN_MAX = 100;
@@ -90,7 +102,26 @@
     // true=제미나이 포함, false=GEMINI_API_KEY 없음, null=아직 모름
     geminiOn: null,
     // true=Z.ai 포함, false=서버에 ZAI_API_KEY 없음, null=아직 모름(포함으로 본다)
-    zaiOn: null
+    zaiOn: null,
+    // ---- 기록 보기·정리 ----
+    // all(최신순) · day(일별, 기본) · week(주별) · month(월별)
+    view: 'day',
+    // 보기별 접힘 상태: { day: { 'D:2026-12-13': true }, ... } — 없으면 오늘만 펼침
+    collapsed: {},
+    // ⭐ 중요 표시: threadKey → true (localStorage 에 저장)
+    stars: {},
+    starOnly: false,
+    // 검색어(질문·답변 본문을 소문자로 비교)
+    query: '',
+    // 🗄️ 브라우저 보관함(서버 기록이 비었을 때 지난 대화 열어 보기)
+    showArchive: false,
+    archive: { items: [], savedAt: '' },
+    // 🗂️ 삭제 내역(로컬 기록) — 서버 휴지통이 비어도 '언제 무엇을 지웠는지' 남긴다
+    localDeletes: [],
+    trash: [],
+    trashLoaded: false,
+    // 진행 중인 요청 표시(버튼 연타 방지)
+    busy: {}
   };
 
   var el = {};
@@ -104,12 +135,22 @@
       GOOGLE_CLIENT_ID.indexOf('YOUR-') === -1;
   }
 
-  function toast(message) {
+  function toast(message, action) {
     if (!el.toast) return;
-    el.toast.textContent = message;
+    el.toast.innerHTML = '';
+    el.toast.appendChild(document.createTextNode(message));
+    if (action && action.label) {
+      var btn = node('button', 'toast-action', action.label);
+      btn.type = 'button';
+      btn.addEventListener('click', function () {
+        el.toast.classList.add('hidden');
+        if (typeof action.onClick === 'function') action.onClick();
+      });
+      el.toast.appendChild(btn);
+    }
     el.toast.classList.remove('hidden');
     clearTimeout(toast._t);
-    toast._t = setTimeout(function () { el.toast.classList.add('hidden'); }, 2600);
+    toast._t = setTimeout(function () { el.toast.classList.add('hidden'); }, action ? 6000 : 2600);
   }
 
   function speakerName(source) {
@@ -174,17 +215,90 @@
     return (list || []).map(function (name) { return FORMAT_NAMES[name] || name; }).join(' · ');
   }
 
-  /** 카톡처럼 '오후 9:12' — 서버 시각(ISO)을 그대로 읽는다. */
+  /** ISO 시각 → Asia/Seoul 달력 요소(기기 시간대와 무관). */
+  function kst(iso) {
+    var t = Date.parse(iso);
+    if (!isFinite(t)) return null;
+    var d = new Date(t + KST_OFFSET);
+    return {
+      t: t,
+      y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(),
+      h: d.getUTCHours(), min: d.getUTCMinutes(), dow: d.getUTCDay()
+    };
+  }
+
+  /** 카톡처럼 '오후 9:12' — 서버 시각(ISO)을 서울 시간으로 읽는다. */
   function timeLabel(iso) {
-    if (!iso) return '';
-    var d = new Date(iso);
-    if (isNaN(d.getTime())) return '';
-    var h = d.getHours();
-    var ampm = h < 12 ? '오전' : '오후';
-    var hour = h % 12;
+    var p = kst(iso);
+    if (!p) return '';
+    var ampm = p.h < 12 ? '오전' : '오후';
+    var hour = p.h % 12;
     if (hour === 0) hour = 12;
-    var m = d.getMinutes();
-    return ampm + ' ' + hour + ':' + (m < 10 ? '0' + m : m);
+    return ampm + ' ' + hour + ':' + (p.min < 10 ? '0' + p.min : p.min);
+  }
+
+  // ------------------------------------------------ 일별 · 주별 · 월별 묶음
+  function isoDay(p) { return p.y + '-' + two(p.m) + '-' + two(p.d); }
+
+  function dayPeriod(p) {
+    return { key: 'D:' + isoDay(p), label: isoDay(p) + ' (' + DOW_NAMES[p.dow] + ')', sub: '', today: isToday(p), date: isoDay(p) };
+  }
+
+  /** 그 주의 월요일(주별 묶음 기준) — KST 날짜를 UTC로 다룬다. */
+  function weekStart(p) {
+    var civil = Date.UTC(p.y, p.m - 1, p.d);
+    var dow = new Date(civil).getUTCDay();
+    return new Date(civil - ((dow + 6) % 7) * 86400000);
+  }
+
+  function weekPeriod(p) {
+    var s = weekStart(p);
+    var e = new Date(s.getTime() + 6 * 86400000);
+    var first = new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), 1));
+    var offset = (first.getUTCDay() + 6) % 7;
+    var nth = Math.floor((s.getUTCDate() + offset - 1) / 7) + 1;
+    var sm = s.getUTCMonth() + 1;
+    var em = e.getUTCMonth() + 1;
+    return {
+      key: 'W:' + s.getUTCFullYear() + '-' + two(sm) + '-' + two(s.getUTCDate()),
+      label: sm + '월 ' + nth + '주차',
+      sub: two(sm) + '.' + two(s.getUTCDate()) + ' ~ ' + two(em) + '.' + two(e.getUTCDate()),
+      today: isToday(p)
+    };
+  }
+
+  function monthPeriod(p) {
+    return {
+      key: 'M:' + p.y + '-' + two(p.m),
+      label: p.y + '년 ' + p.m + '월',
+      sub: '',
+      today: isToday(p)
+    };
+  }
+
+  function periodOf(p, mode) {
+    if (mode === 'week') return weekPeriod(p);
+    if (mode === 'month') return monthPeriod(p);
+    return dayPeriod(p);
+  }
+
+  function isToday(p) {
+    var now = kst(new Date().toISOString());
+    return Boolean(now) && p.y === now.y && p.m === now.m && p.d === now.d;
+  }
+
+  /** 기간 묶음이 접혔는지 — 명시적으로 고른 적이 없으면 '오늘(이번 주·이번 달)'만 펼친다. */
+  function isCollapsed(period) {
+    var map = state.collapsed[state.view] || {};
+    if (map[period.key] !== undefined) return map[period.key];
+    return !period.today;
+  }
+
+  function byCreated(a, b) {
+    var x = String(a.created_at || '');
+    var y = String(b.created_at || '');
+    if (x === y) return 0;
+    return x < y ? -1 : 1;
   }
 
   /** 말풍선 바깥 메타 — 시각 · 전송 상태 · 턴/모드 배지 */
@@ -714,6 +828,8 @@
     state.syncing = api('/api/muse-chat/feed?limit=200')
       .then(function (data) {
         state.items = Array.isArray(data.items) ? data.items : [];
+        // 받은 대화는 브라우저 보관함에도 쌓아 둔다(서버 재배포로 비어도 지난 기록 보존)
+        mergeArchive(state.items);
         var key = feedKey();
         // 내용이 그대로면 다시 그리지 않는다(포커스·스크롤·첨부 미리보기가 튀지 않게)
         if (force || key !== state.renderKey) {
@@ -960,7 +1076,7 @@
   }
 
   /** 같은 요청으로 묶인 여러 AI의 결과(각자 비교 · 함께 지시)를 흰 말풍선 하나에 나란히 보여 준다. */
-  function buildGroup(items) {
+  function buildGroup(items, thread) {
     var first = items[0] || {};
     var compare = first.group_kind === 'compare';
     var pendingCount = items.filter(function (it) { return it.status === 'pending'; }).length;
@@ -982,6 +1098,7 @@
       pendingCount ? pendingCount + '개 답변 대기' : (stoppedCount === items.length ? '중단됨' : '모두 완료'));
     topicRow.appendChild(stateChip);
     if (pendingCount) topicRow.appendChild(stopButton(stopTargetFor(first), '⏹️ 중단'));
+    if (thread) topicRow.appendChild(threadActions(thread));
     head.appendChild(topicRow);
     bubble.appendChild(head);
 
@@ -1114,8 +1231,719 @@
     }
   }
 
+  // ------------------------------------------- 질문(스레드) 묶음 · 검색 · ⭐
+  /** 한 질문에 딸린 기록을 하나로 묶는 키 — 회의 한 판, 비교·함께 질문 한 묶음, 또는 한 질문. */
+  function threadKey(item) {
+    if (item.meeting_id) return 'm:' + item.meeting_id;
+    if (item.group_id) return 'g:' + item.group_id;
+    return 'i:' + item.id;
+  }
+
+  function buildThreads(items) {
+    var order = [];
+    var byKey = {};
+    items.forEach(function (item) {
+      var key = threadKey(item);
+      if (!byKey[key]) {
+        byKey[key] = { key: key, items: [], meeting: false, group: false, kind: 'single' };
+        order.push(byKey[key]);
+      }
+      byKey[key].items.push(item);
+    });
+    order.forEach(function (thread) {
+      thread.items.sort(byCreated);
+      thread.first = thread.items[0];
+      thread.at = thread.first ? thread.first.created_at : '';
+      thread.meeting = Boolean(thread.first && thread.first.meeting_id);
+      thread.group = Boolean(thread.first && thread.first.group_id);
+      thread.kind = thread.meeting ? 'meeting' : (thread.group ? 'group' : 'single');
+    });
+    order.sort(function (a, b) {
+      var x = String(a.at || '');
+      var y = String(b.at || '');
+      if (x === y) return 0;
+      return x < y ? -1 : 1;
+    });
+    return order;
+  }
+
+  function threadMatches(thread, needle) {
+    return thread.items.some(function (item) {
+      return [item.message, item.reply, item.topic].some(function (value) {
+        return value && String(value).toLowerCase().indexOf(needle) > -1;
+      });
+    });
+  }
+
+  /** 브라우저 보관함에만 있는 항목(서버 기록이 재배포로 비었을 때 열어 본다) */
+  function archiveOnlyItems() {
+    var live = {};
+    state.items.forEach(function (item) { live[item.id] = true; });
+    return state.archive.items.filter(function (item) { return item && item.id && !live[item.id]; });
+  }
+
+  function visibleThreads() {
+    var source = state.showArchive ? archiveOnlyItems() : state.items;
+    var threads = buildThreads(source);
+    var needle = state.query.trim().toLowerCase();
+    if (needle) threads = threads.filter(function (thread) { return threadMatches(thread, needle); });
+    if (state.starOnly) threads = threads.filter(function (thread) { return Boolean(state.stars[thread.key]); });
+    return threads;
+  }
+
+  function countItems(threads) {
+    var total = 0;
+    threads.forEach(function (thread) { total += thread.items.length; });
+    return total;
+  }
+
+  function threadTitle(thread) {
+    if (thread.kind === 'meeting') {
+      var turns = thread.first && thread.first.max_turns ? ' ' + thread.first.max_turns + '턴' : '';
+      return '🤝 자동 토론' + turns;
+    }
+    if (thread.kind === 'group') {
+      return thread.first && thread.first.group_kind === 'compare' ? '⚔️ 각자 비교' : '🎯 함께 질문';
+    }
+    return '💬 ' + speakerName(thread.first ? thread.first.source : '');
+  }
+
+  function previewOf(thread) {
+    var first = thread && thread.first;
+    if (!first) return '';
+    return oneLine(stripHeader(first.topic || first.message || ''), 60);
+  }
+
+  function threadSelector(thread) {
+    var id = String(thread.key || '').slice(2);
+    if (thread.kind === 'meeting') return { meeting_id: id };
+    if (thread.kind === 'group') return { group_id: id };
+    return { item_id: id };
+  }
+
+  function shortStamp(iso) {
+    var p = kst(iso);
+    if (!p) return '';
+    return two(p.m) + '-' + two(p.d) + ' ' + two(p.h) + ':' + two(p.min);
+  }
+
+  // ------------------------------------------------------ ⭐ 중요 표시(로컬)
+  function readStars() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(STARS_KEY) || '{}');
+      if (raw && typeof raw === 'object') {
+        var clean = {};
+        Object.keys(raw).forEach(function (key) { if (raw[key]) clean[key] = true; });
+        return clean;
+      }
+    } catch (err) { /* 개인정보 보호 모드 */ }
+    return {};
+  }
+
+  function saveStars() {
+    try { localStorage.setItem(STARS_KEY, JSON.stringify(state.stars)); } catch (err) { /* ignore */ }
+  }
+
+  function toggleStar(thread) {
+    if (state.stars[thread.key]) delete state.stars[thread.key];
+    else state.stars[thread.key] = true;
+    saveStars();
+    renderFeed();
+    toast(state.stars[thread.key] ? '⭐ 중요 표시했어요 (이 브라우저에 저장)' : '⭐ 표시를 풀었어요');
+  }
+
+  function paintStarFilter() {
+    if (!el.starFilter) return;
+    el.starFilter.setAttribute('aria-pressed', state.starOnly ? 'true' : 'false');
+    el.starFilter.textContent = state.starOnly ? '⭐ 중요만' : '☆ 중요만';
+    el.starFilter.classList.toggle('active', state.starOnly);
+  }
+
+  // ------------------------------------------------- 보기 방식(전체·일·주·월)
+  function readView() {
+    try {
+      var saved = localStorage.getItem(VIEW_KEY);
+      if (VIEWS.indexOf(saved) > -1) return saved;
+    } catch (err) { /* ignore */ }
+    return 'day';
+  }
+
+  function saveView() {
+    try { localStorage.setItem(VIEW_KEY, state.view); } catch (err) { /* ignore */ }
+  }
+
+  function paintViews() {
+    if (!el.viewModes) return;
+    Array.prototype.forEach.call(el.viewModes.querySelectorAll('[data-view]'), function (btn) {
+      var on = btn.getAttribute('data-view') === state.view;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function setView(view) {
+    if (VIEWS.indexOf(view) < 0) return;
+    state.view = view;
+    saveView();
+    paintViews();
+    renderFeed();
+  }
+
+  function togglePeriod(period) {
+    var map = state.collapsed[state.view] || (state.collapsed[state.view] = {});
+    map[period.key] = !isCollapsed(period);
+    renderFeed();
+  }
+
+  // --------------------------------------------------------- 🗑️ 기록 삭제
+  function readLocalDeletes() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(DELETES_KEY) || '[]');
+      return Array.isArray(raw) ? raw.filter(function (entry) { return entry && entry.id; }) : [];
+    } catch (err) { return []; }
+  }
+
+  function saveLocalDeletes() {
+    try { localStorage.setItem(DELETES_KEY, JSON.stringify(state.localDeletes.slice(0, 100))); } catch (err) { /* ignore */ }
+  }
+
+  function recordDelete(data, thread) {
+    state.localDeletes.unshift({
+      id: (data && data.trash_id) || ('local-' + Date.now()),
+      at: new Date().toISOString(),
+      preview: previewOf(thread) || '(내용 없음)',
+      count: (data && data.count) || (thread ? thread.items.length : 0),
+      selector: (data && data.selector) || (thread ? threadSelector(thread) : {}),
+      restored: false
+    });
+    state.localDeletes = state.localDeletes.slice(0, 100);
+    saveLocalDeletes();
+  }
+
+  /** 지운 항목을 화면·보관함에서 바로 빼고, 삭제 내역에 남긴다. */
+  function applyDeleted(data, thread) {
+    var removed = {};
+    (data.deleted || []).forEach(function (id) { removed[id] = true; });
+    state.items = state.items.filter(function (item) { return !removed[item.id]; });
+    archiveForget(data.deleted);
+    recordDelete(data, thread);
+    render();
+    state.renderKey = feedKey();
+    if (state.trashOpen) loadTrash();
+  }
+
+  function deleteThread(thread) {
+    if (state.showArchive) { toast('보관함 기록은 지울 수 없어요 · 서버 기록에서 지워 주세요'); return; }
+    var selector = threadSelector(thread);
+    var busyKey = 'del:' + thread.key;
+    if (state.busy[busyKey]) return;
+    var label = thread.kind === 'meeting' ? '이 자동 토론(' + thread.items.length + '건)'
+      : thread.kind === 'group' ? '이 묶음(' + thread.items.length + '건)' : '이 질문';
+    var preview = previewOf(thread);
+    if (!window.confirm('🗑️ ' + label + '을 지울까요?\n\n' + (preview ? '“' + preview + '”\n\n' : '') +
+      '지운 기록은 [🗂️ 삭제 내역]에서 되돌릴 수 있어요.')) return;
+    state.busy[busyKey] = true;
+    api('/api/muse-chat/delete', { method: 'POST', body: selector })
+      .then(function (data) {
+        applyDeleted(data, thread);
+        toast('삭제했어요 · ' + (data.count || 0) + '건', data.trash_id
+          ? { label: '↩ 되돌리기', onClick: function () { restoreTrash(data.trash_id); } }
+          : null);
+      })
+      .catch(function (err) {
+        if (err.code !== 'unauthorized') toast('지우지 못했어요: ' + err.message);
+      })
+      .then(function () { delete state.busy[busyKey]; });
+  }
+
+  /** 기간 헤더의 🗑️ — 그 날/주/달 기록을 한 번에 비운다(하루치는 서버가 서울 날짜로 처리). */
+  function deletePeriod(group) {
+    if (state.showArchive) { toast('보관함 기록은 지울 수 없어요'); return; }
+    var ids = [];
+    var items = [];
+    group.threads.forEach(function (thread) {
+      thread.items.forEach(function (item) { ids.push(item.id); items.push(item); });
+    });
+    if (!ids.length) return;
+    var busyKey = 'del:period:' + group.period.key;
+    if (state.busy[busyKey]) return;
+    var body = group.period.date ? { date: group.period.date } : { item_ids: ids };
+    var what = group.period.label + ' 기록 ' + ids.length + '건';
+    if (!window.confirm('🗑️ ' + what + '을 모두 지울까요?\n\n지운 기록은 [🗂️ 삭제 내역]에서 되돌릴 수 있어요.')) return;
+    var pseudo = { key: 'period:' + group.period.key, items: items, first: items[0] };
+    state.busy[busyKey] = true;
+    api('/api/muse-chat/delete', { method: 'POST', body: body })
+      .then(function (data) {
+        applyDeleted(data, pseudo);
+        toast(what + '을 지웠어요', data.trash_id
+          ? { label: '↩ 되돌리기', onClick: function () { restoreTrash(data.trash_id); } }
+          : null);
+      })
+      .catch(function (err) {
+        if (err.code !== 'unauthorized') toast('지우지 못했어요: ' + err.message);
+      })
+      .then(function () { delete state.busy[busyKey]; });
+  }
+
+  // ----------------------------------------------- 🗂️ 삭제 내역(휴지통) 서랍
+  function loadTrash() {
+    if (!state.token) return Promise.resolve([]);
+    return api('/api/muse-chat/trash?limit=40')
+      .then(function (data) {
+        state.trash = Array.isArray(data.entries) ? data.entries : [];
+        state.trashLoaded = true;
+        renderTrash();
+        return state.trash;
+      })
+      .catch(function (err) {
+        state.trashLoaded = true;
+        renderTrash();
+        if (err.code !== 'unauthorized') toast('삭제 내역을 불러오지 못했어요: ' + err.message);
+        return [];
+      });
+  }
+
+  function trashRows() {
+    var rows = [];
+    var seen = {};
+    state.trash.forEach(function (entry) {
+      seen[entry.id] = true;
+      rows.push({
+        live: true, id: entry.id, at: entry.deleted_at, preview: entry.preview,
+        count: entry.count, selector: entry.selector || {}
+      });
+    });
+    state.localDeletes.forEach(function (entry) {
+      if (seen[entry.id]) return;
+      rows.push({
+        live: false, id: entry.id, at: entry.at, preview: entry.preview,
+        count: entry.count, selector: entry.selector || {}, restored: entry.restored
+      });
+    });
+    rows.sort(function (a, b) { return Date.parse(b.at || '') - Date.parse(a.at || ''); });
+    return rows;
+  }
+
+  function renderTrash() {
+    if (!el.trashList) return;
+    el.trashList.innerHTML = '';
+    var rows = trashRows();
+    var restoreCount = rows.filter(function (row) { return row.live; }).length;
+    if (el.trashSummary) {
+      el.trashSummary.textContent = rows.length
+        ? '되돌릴 수 있는 기록 ' + restoreCount + '건' + (rows.length > restoreCount ? ' · 지난 내역 ' + (rows.length - restoreCount) + '건' : '')
+        : '';
+    }
+    if (!rows.length) {
+      el.trashList.appendChild(node('div', 'drawer-empty', '아직 지운 기록이 없어요.\n질문 옆 🗑️ 를 누르면 여기에 내역이 남고, 잠시 되돌릴 수 있어요.'));
+      return;
+    }
+    rows.forEach(function (row) {
+      var box = node('div', 'trash-row');
+      var top = node('div', 'trash-top');
+      top.appendChild(node('span', 'trash-when', shortStamp(row.at)));
+      top.appendChild(node('span', 'trash-count', (row.count || 0) + '건'));
+      var selector = row.selector || {};
+      if (selector.date) top.appendChild(node('span', 'trash-tag', selector.date + ' 하루'));
+      else if (selector.meeting_id) top.appendChild(node('span', 'trash-tag', '🤝 회의'));
+      else if (selector.group_id) top.appendChild(node('span', 'trash-tag', '⚔️ 묶음'));
+      else if (selector.item_ids) top.appendChild(node('span', 'trash-tag', '기간'));
+      box.appendChild(top);
+      box.appendChild(node('div', 'trash-preview', row.preview || '(내용 없음)'));
+      var actions = node('div', 'trash-actions');
+      if (row.live) {
+        var undo = node('button', 'undo', '↩ 되돌리기');
+        undo.type = 'button';
+        undo.addEventListener('click', function () { restoreTrash(row.id); });
+        actions.appendChild(undo);
+        var purge = node('button', 'purge', '영구 삭제');
+        purge.type = 'button';
+        purge.addEventListener('click', function () { purgeTrash(row.id); });
+        actions.appendChild(purge);
+      } else {
+        actions.appendChild(node('span', 'trash-tag', row.restored ? '되돌려 복원됨' : '서버에서 사라짐 · 복원 불가'));
+      }
+      box.appendChild(actions);
+      el.trashList.appendChild(box);
+    });
+  }
+
+  function openTrash() {
+    if (!el.trashDrawer) return;
+    state.trashOpen = true;
+    el.trashDrawer.classList.remove('hidden');
+    renderTrash();
+    loadTrash();
+  }
+
+  function closeTrash() {
+    if (!el.trashDrawer) return;
+    state.trashOpen = false;
+    el.trashDrawer.classList.add('hidden');
+  }
+
+  function restoreTrash(trashId) {
+    if (!trashId) return;
+    var busyKey = 'restore:' + trashId;
+    if (state.busy[busyKey]) return;
+    state.busy[busyKey] = true;
+    api('/api/muse-chat/trash/restore', { method: 'POST', body: { trash_id: trashId } })
+      .then(function (data) {
+        state.localDeletes.forEach(function (entry) { if (entry.id === trashId) entry.restored = true; });
+        saveLocalDeletes();
+        return loadTrash().then(function () { return sync(true, true); }).then(function () {
+          toast('되돌렸어요 · ' + (data.count || 0) + '건 (원래 날짜로 돌아갑니다)');
+        });
+      })
+      .catch(function (err) {
+        if (err.code !== 'unauthorized') toast('되돌리지 못했어요: ' + err.message);
+      })
+      .then(function () { delete state.busy[busyKey]; });
+  }
+
+  function purgeTrash(trashId) {
+    var message = trashId
+      ? '이 삭제 기록을 영구히 지울까요?\n되돌릴 수 없어요.'
+      : '삭제 내역을 전부 영구히 비울까요?\n되돌릴 수 없어요.';
+    if (!window.confirm('🗑️ ' + message)) return;
+    var body = { trash_ids: trashId ? [trashId] : [] };
+    if (!trashId) body.all = true;
+    api('/api/muse-chat/trash/empty', { method: 'POST', body: body })
+      .then(function (data) {
+        if (!trashId) {
+          state.localDeletes.forEach(function (entry) { entry.purged = true; });
+          saveLocalDeletes();
+        }
+        return loadTrash().then(function () { toast('영구히 비웠어요'); });
+      })
+      .catch(function (err) {
+        if (err.code !== 'unauthorized') toast('비우지 못했어요: ' + err.message);
+      });
+  }
+
+  // --------------------------------------------- 🗄️ 브라우저 보관함(로컬 백업)
+  function readArchive() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || 'null');
+      if (!raw || !Array.isArray(raw.items)) return { items: [], savedAt: '' };
+      return {
+        items: raw.items.filter(function (item) { return item && item.id; }),
+        savedAt: raw.savedAt || ''
+      };
+    } catch (err) { return { items: [], savedAt: '' }; }
+  }
+
+  /** 피드를 받을 때마다 브라우저에 쌓아 둔다 — 서버가 재배포로 비어도 지난 기록을 본다. */
+  function mergeArchive(items) {
+    if (!items || !items.length) return;
+    var map = {};
+    state.archive.items.forEach(function (item) { map[item.id] = item; });
+    var changed = false;
+    items.forEach(function (item) {
+      if (!item || !item.id) return;
+      var old = map[item.id];
+      if (!old || old.status !== item.status || old.reply !== item.reply || Boolean(old.acked) !== Boolean(item.acked)) {
+        map[item.id] = {
+          id: item.id, message: item.message, reply: item.reply, status: item.status,
+          created_at: item.created_at, replied_at: item.replied_at, source: item.source,
+          topic: item.topic, meeting_id: item.meeting_id, group_id: item.group_id,
+          group_kind: item.group_kind, turn_index: item.turn_index, max_turns: item.max_turns,
+          mode: item.mode, participants: item.participants, output_formats: item.output_formats,
+          has_image: item.has_image, has_reply_image: item.has_reply_image,
+          stopped: item.stopped, acked: item.acked, origin: item.origin
+        };
+        changed = true;
+      }
+    });
+    if (!changed) return;
+    var all = [];
+    Object.keys(map).forEach(function (id) { all.push(map[id]); });
+    all.sort(byCreated);
+    if (all.length > ARCHIVE_MAX_ITEMS) all = all.slice(all.length - ARCHIVE_MAX_ITEMS);
+    var savedAt = new Date().toISOString();
+    var json = JSON.stringify({ savedAt: savedAt, items: all });
+    while (json.length > ARCHIVE_MAX_CHARS && all.length > 20) {
+      all = all.slice(Math.ceil(all.length * 0.1));
+      json = JSON.stringify({ savedAt: savedAt, items: all });
+    }
+    try {
+      localStorage.setItem(ARCHIVE_KEY, json);
+      state.archive = { items: all, savedAt: savedAt };
+    } catch (err) {
+      var half = all.slice(Math.ceil(all.length / 2));
+      try {
+        localStorage.setItem(ARCHIVE_KEY, JSON.stringify({ savedAt: savedAt, items: half }));
+        state.archive = { items: half, savedAt: savedAt };
+      } catch (err2) { /* 저장 공간이 없으면 보관함은 건너뛴다 */ }
+    }
+  }
+
+  /** 지운 항목은 보관함에서도 빼서, 지웠는데 다시 보이는 일이 없게 한다. */
+  function archiveForget(ids) {
+    if (!ids || !ids.length) return;
+    var gone = {};
+    ids.forEach(function (id) { gone[id] = true; });
+    var kept = state.archive.items.filter(function (item) { return !gone[item.id]; });
+    if (kept.length === state.archive.items.length) return;
+    state.archive.items = kept;
+    try {
+      localStorage.setItem(ARCHIVE_KEY, JSON.stringify({ savedAt: new Date().toISOString(), items: kept }));
+    } catch (err) { /* ignore */ }
+  }
+
+  function setArchiveView(on) {
+    state.showArchive = Boolean(on) && archiveOnlyItems().length > 0;
+    paintArchiveButton();
+    render();
+    if (el.feed) el.feed.scrollTop = 0;
+  }
+
+  function paintArchiveButton() {
+    if (!el.archiveBtn) return;
+    var count = archiveOnlyItems().length;
+    el.archiveBtn.setAttribute('aria-pressed', state.showArchive ? 'true' : 'false');
+    el.archiveBtn.classList.toggle('active', state.showArchive);
+    el.archiveBtn.title = count
+      ? '브라우저 보관함 · 서버에 없는 기록 ' + count + '건'
+      : '브라우저 보관함(아직 비었어요)';
+  }
+
+  // --------------------------------------------------- 💾 기록 내보내기
+  function downloadFile(name, text, mime) {
+    try {
+      var blob = new Blob([text], { type: mime });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(function () {
+        URL.revokeObjectURL(url);
+        if (link.parentNode) link.parentNode.removeChild(link);
+      }, 800);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function stampName() {
+    var p = kst(new Date().toISOString());
+    return p.y + '-' + two(p.m) + '-' + two(p.d) + '-' + two(p.h) + two(p.min);
+  }
+
+  function appendQuote(lines, who, text) {
+    lines.push('');
+    lines.push('**' + who + '**');
+    var body = String(text || '(내용 없음)');
+    body.split('\n').forEach(function (line) { lines.push('> ' + line); });
+  }
+
+  function buildMarkdown(threads) {
+    var p = kst(new Date().toISOString());
+    var lines = [];
+    lines.push('# AI 비서실 기록');
+    lines.push('');
+    lines.push('- 내보낸 때: ' + p.y + '-' + two(p.m) + '-' + two(p.d) + ' ' + two(p.h) + ':' + two(p.min) + ' (KST)');
+    lines.push('- 질문 ' + threads.length + '개 · 항목 ' + countItems(threads) + '건');
+    if (state.showArchive) lines.push('- 🗄️ 브라우저 보관함 기록');
+    if (state.query.trim()) lines.push('- 검색어: ' + state.query.trim());
+    if (state.starOnly) lines.push('- ⭐ 중요 표시만');
+    lines.push('');
+    var lastPeriod = '';
+    threads.forEach(function (thread) {
+      var when = kst(thread.at);
+      if (!when) return;
+      if (state.view !== 'all') {
+        var period = periodOf(when, state.view);
+        if (period.label !== lastPeriod) {
+          lines.push('');
+          lines.push('## ' + period.label);
+          lines.push('');
+          lastPeriod = period.label;
+        }
+      }
+      lines.push('');
+      lines.push('### ' + isoDay(when) + ' ' + timeLabel(thread.at) + ' · ' + threadTitle(thread));
+      thread.items.forEach(function (item) {
+        if (item.origin === 'user') appendQuote(lines, '나', stripHeader(item.message));
+        if (item.reply) appendQuote(lines, speakerName(item.source), item.reply);
+        if (item.status === 'pending') appendQuote(lines, speakerName(item.source), '(답변 대기 중)');
+        if (item.status === 'stopped') appendQuote(lines, speakerName(item.source), '(사용자에 의해 중단됨)');
+      });
+    });
+    return lines.join('\n') + '\n';
+  }
+
+  function exportChat(format) {
+    var threads = visibleThreads();
+    if (!threads.length) { toast('내보낼 기록이 없어요'); return; }
+    var name = 'ai-office-' + (state.showArchive ? '보관함-' : '') + '기록-' + stampName();
+    var ok = false;
+    if (format === 'json') {
+      var items = [];
+      threads.forEach(function (thread) { thread.items.forEach(function (item) { items.push(item); }); });
+      ok = downloadFile(name + '.json', JSON.stringify({
+        exported_at: new Date().toISOString(),
+        view: VIEW_NAMES[state.view] || state.view,
+        archive: state.showArchive,
+        query: state.query.trim(),
+        star_only: state.starOnly,
+        count: items.length,
+        items: items
+      }, null, 2), 'application/json;charset=utf-8');
+    } else {
+      ok = downloadFile(name + '.md', buildMarkdown(threads), 'text/markdown;charset=utf-8');
+    }
+    if (ok) toast((format === 'json' ? '🧾 JSON' : '📄 마크다운') + '으로 내보냈어요 · ' + countItems(threads) + '건');
+    else toast('내보내지 못했어요. 브라우저 다운로드를 확인해 주세요.');
+  }
+
+  // ---------------------------------------------------- 기간 머리글 · 카드 그리기
+  function starButton(thread) {
+    var on = Boolean(state.stars[thread.key]);
+    var btn = node('button', 'tool-mini star' + (on ? ' on' : ''), on ? '⭐ 중요' : '☆ 중요');
+    btn.type = 'button';
+    btn.title = on ? '중요 표시 해제' : '중요 표시 (이 브라우저에 저장)';
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.setAttribute('aria-label', '중요 표시');
+    btn.addEventListener('click', function (event) {
+      event.stopPropagation();
+      toggleStar(thread);
+    });
+    return btn;
+  }
+
+  function deleteButton(thread) {
+    var btn = node('button', 'tool-mini del', '🗑️ 삭제');
+    btn.type = 'button';
+    btn.title = '이 ' + (thread.kind === 'meeting' ? '회의' : (thread.kind === 'group' ? '묶음' : '질문')) + ' 삭제';
+    btn.setAttribute('aria-label', '삭제');
+    btn.addEventListener('click', function (event) {
+      event.stopPropagation();
+      deleteThread(thread);
+    });
+    return btn;
+  }
+
+  function threadActions(thread) {
+    var wrap = node('div', 'thread-actions');
+    wrap.appendChild(starButton(thread));
+    if (!state.showArchive) wrap.appendChild(deleteButton(thread));
+    return wrap;
+  }
+
+  function threadBar(thread) {
+    var bar = node('div', 'thread-bar');
+    if (thread.kind === 'meeting') {
+      var turns = thread.first && thread.first.max_turns ? thread.first.max_turns + '턴' : '';
+      bar.appendChild(node('span', 'thread-kind', '🤝 ' + turns + ' · ' + thread.items.length + '개 답변'));
+    }
+    if (state.view === 'all') {
+      var when = kst(thread.at);
+      if (when) bar.appendChild(node('span', 'thread-time', two(when.m) + '/' + two(when.d) + ' ' + timeLabel(thread.at)));
+    }
+    bar.appendChild(threadActions(thread));
+    return bar;
+  }
+
+  function buildThreadNode(thread) {
+    var wrap = node('div', 'thread' + (state.showArchive ? ' thread-archived' : ''));
+    wrap.setAttribute('data-thread', thread.key);
+    if (thread.kind === 'group') {
+      // 묶음 카드는 흰 말풍선 머리 오른쪽 위에 ⭐·🗑️ 를 둔다
+      wrap.appendChild(buildGroup(thread.items, thread));
+      return wrap;
+    }
+    wrap.appendChild(threadBar(thread));
+    thread.items.forEach(function (item) {
+      wrap.appendChild(buildItem(item));
+    });
+    return wrap;
+  }
+
+  function buildPeriodNode(group) {
+    var wrap = node('div', 'period');
+    var collapsed = isCollapsed(group.period);
+    var head = node('div', 'period-head' + (collapsed ? ' collapsed' : '') + (group.period.today ? ' today' : ''));
+    var toggle = node('button', 'period-toggle');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    toggle.appendChild(node('span', 'period-caret', '▾'));
+    toggle.appendChild(node('span', 'period-label', group.period.label));
+    if (group.period.sub) toggle.appendChild(node('span', 'period-sub', group.period.sub));
+    toggle.appendChild(node('span', 'period-count', group.threads.length + '건'));
+    toggle.addEventListener('click', function () { togglePeriod(group.period); });
+    head.appendChild(toggle);
+    if (!state.showArchive) {
+      var del = node('button', 'period-del', '🗑️ 비우기');
+      del.type = 'button';
+      del.title = group.period.label + ' 기록 모두 지우기';
+      del.setAttribute('aria-label', group.period.label + ' 기록 모두 지우기');
+      del.addEventListener('click', function (event) {
+        event.stopPropagation();
+        deletePeriod(group);
+      });
+      head.appendChild(del);
+    }
+    wrap.appendChild(head);
+    var body = node('div', 'period-body' + (collapsed ? ' hidden' : ''));
+    group.threads.forEach(function (thread) { body.appendChild(buildThreadNode(thread)); });
+    wrap.appendChild(body);
+    return wrap;
+  }
+
+  function updateFeedCount(threads) {
+    if (!el.feedCount) return;
+    var text = countItems(threads) + '건';
+    if (state.starOnly) text = '⭐ ' + text;
+    if (state.query.trim()) text = '🔎 ' + text;
+    if (state.view !== 'all') text = (VIEW_NAMES[state.view] || '') + ' · ' + text;
+    el.feedCount.textContent = text;
+  }
+
+  function renderNote() {
+    if (!el.feedNote) return;
+    el.feedNote.innerHTML = '';
+    var text = '';
+    if (state.showArchive) {
+      text = '🗄️ 브라우저 보관함 — 서버에서 사라진 지난 기록 ' + archiveOnlyItems().length + '건'
+        + (state.archive.savedAt ? ' · 마지막 저장 ' + shortStamp(state.archive.savedAt) : '');
+    } else if (!state.items.length && archiveOnlyItems().length) {
+      text = '🗄️ 서버 기록이 비어 있어요 (재배포로 초기화됐을 수 있어요). 브라우저에 보관한 기록 '
+        + archiveOnlyItems().length + '건을 열어 볼 수 있어요.';
+    }
+    el.feedNote.classList.toggle('hidden', !text);
+    if (!text) return;
+    el.feedNote.appendChild(node('span', 'note-text', text));
+    if (state.showArchive) {
+      var back = node('button', 'tool-btn', '서버 기록 보기');
+      back.type = 'button';
+      back.addEventListener('click', function () { setArchiveView(false); });
+      el.feedNote.appendChild(back);
+    } else {
+      var open = node('button', 'tool-btn', '🗄️ 보관함 열기');
+      open.type = 'button';
+      open.addEventListener('click', function () { setArchiveView(true); });
+      el.feedNote.appendChild(open);
+    }
+  }
+
   function emptyState() {
     var box = node('div', 'feed-empty');
+    if (state.query.trim() || state.starOnly) {
+      box.innerHTML =
+        '조건에 맞는 기록이 없어요.<br>' +
+        '<span class="empty-modes">검색어를 지우거나 ☆ 중요만을 꺼 보세요.</span>';
+      return box;
+    }
+    if (state.showArchive) {
+      box.innerHTML =
+        '브라우저 보관함이 비었어요.<br>' +
+        '<span class="empty-modes">대화를 받을 때마다 이 브라우저에 자동으로 쌓입니다.</span>';
+      return box;
+    }
     box.innerHTML =
       '아직 대화가 없어요.<br>' +
       '아래에서 <strong>방식</strong>을 고르고 한 가지만 적어 주세요.<br>' +
@@ -1129,28 +1957,34 @@
     var stick = state.forceBottom ||
       (container.scrollHeight - container.scrollTop - container.clientHeight < 60);
     container.innerHTML = '';
-    var items = state.items.slice();
-    if (!items.length) {
+    renderNote();
+    paintArchiveButton();
+    var threads = visibleThreads();
+    updateFeedCount(threads);
+    if (!threads.length) {
       container.appendChild(emptyState());
+      state.forceBottom = false;
       return;
     }
-    // 같은 group_id(각자 비교·함께 지시)는 한 카드로 모아 보여 준다
-    var groups = {};
-    items.forEach(function (item) {
-      if (!item.group_id) return;
-      if (!groups[item.group_id]) groups[item.group_id] = [];
-      groups[item.group_id].push(item);
-    });
-    var drawn = {};
-    items.forEach(function (item) {
-      if (item.group_id) {
-        if (drawn[item.group_id]) return;
-        drawn[item.group_id] = true;
-        container.appendChild(buildGroup(groups[item.group_id]));
-        return;
-      }
-      container.appendChild(buildItem(item));
-    });
+    if (state.view === 'all') {
+      // 최신순 그대로 전부 펼쳐 보기
+      threads.forEach(function (thread) { container.appendChild(buildThreadNode(thread)); });
+    } else {
+      // 일별 · 주별 · 월별 — 머리글을 누르면 접기/펼치기
+      var order = [];
+      var byKey = {};
+      threads.forEach(function (thread) {
+        var when = kst(thread.at);
+        var period = when ? periodOf(when, state.view)
+          : { key: state.view + ':unknown', label: '날짜 없음', sub: '', today: false };
+        if (!byKey[period.key]) {
+          byKey[period.key] = { period: period, threads: [] };
+          order.push(byKey[period.key]);
+        }
+        byKey[period.key].threads.push(thread);
+      });
+      order.forEach(function (group) { container.appendChild(buildPeriodNode(group)); });
+    }
     if (stick) container.scrollTop = container.scrollHeight;
     state.forceBottom = false;
   }
@@ -1713,11 +2547,108 @@
     el.composeSummary = $('compose-summary');
     el.composeHeadSummary = $('compose-head-summary');
     el.composeCollapse = $('compose-collapse');
+    // 보기 도구 · 삭제 내역 · 보관함 · 백업
+    el.viewModes = $('view-modes');
+    el.starFilter = $('star-filter');
+    el.feedSearch = $('feed-search');
+    el.searchClear = $('search-clear');
+    el.feedCount = $('feed-count');
+    el.feedNote = $('feed-note');
+    el.trashBtn = $('trash-btn');
+    el.archiveBtn = $('archive-btn');
+    el.backupBtn = $('backup-btn');
+    el.backupMenu = $('backup-menu');
+    el.trashDrawer = $('trash-drawer');
+    el.trashList = $('trash-list');
+    el.trashSummary = $('trash-summary');
+    el.trashClose = $('trash-close');
+    el.trashDone = $('trash-done');
+    el.trashEmpty = $('trash-empty');
 
     state.meetingTurns = readTurns();
+    state.view = readView();
+    state.stars = readStars();
+    state.archive = readArchive();
+    state.localDeletes = readLocalDeletes();
     readSettings();
     state.composerPref = readComposerPref();
     setComposer(state.composerPref === true, { persist: false });
+    paintViews();
+    paintStarFilter();
+
+    // 보기 방식 · ⭐ 중요만 · 검색
+    if (el.viewModes) {
+      el.viewModes.addEventListener('click', function (event) {
+        var chip = event.target.closest('[data-view]');
+        if (chip) setView(chip.getAttribute('data-view'));
+      });
+    }
+    if (el.starFilter) {
+      el.starFilter.addEventListener('click', function () {
+        state.starOnly = !state.starOnly;
+        paintStarFilter();
+        renderFeed();
+      });
+    }
+    if (el.feedSearch) {
+      var searchTimer = null;
+      var applySearch = function () {
+        state.query = el.feedSearch.value || '';
+        if (el.searchClear) el.searchClear.classList.toggle('hidden', !state.query);
+        renderFeed();
+      };
+      el.feedSearch.addEventListener('input', function () {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(applySearch, 120);
+      });
+      el.feedSearch.addEventListener('search', applySearch);
+      el.feedSearch.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') { el.feedSearch.value = ''; applySearch(); }
+      });
+    }
+    if (el.searchClear) {
+      el.searchClear.addEventListener('click', function () {
+        if (el.feedSearch) el.feedSearch.value = '';
+        state.query = '';
+        el.searchClear.classList.add('hidden');
+        renderFeed();
+      });
+    }
+    // 🗂️ 삭제 내역 서랍
+    if (el.trashBtn) el.trashBtn.addEventListener('click', openTrash);
+    if (el.trashClose) el.trashClose.addEventListener('click', closeTrash);
+    if (el.trashDone) el.trashDone.addEventListener('click', closeTrash);
+    if (el.trashEmpty) el.trashEmpty.addEventListener('click', function () { purgeTrash(null); });
+    if (el.trashDrawer) {
+      el.trashDrawer.addEventListener('click', function (event) {
+        if (event.target === el.trashDrawer) closeTrash();
+      });
+    }
+    // 🗄️ 보관함 · 💾 백업
+    if (el.archiveBtn) {
+      el.archiveBtn.addEventListener('click', function () { setArchiveView(!state.showArchive); });
+    }
+    if (el.backupBtn && el.backupMenu) {
+      el.backupBtn.addEventListener('click', function (event) {
+        event.stopPropagation();
+        var willOpen = el.backupMenu.classList.contains('hidden');
+        el.backupMenu.classList.toggle('hidden', !willOpen);
+        el.backupBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      });
+      el.backupMenu.addEventListener('click', function (event) {
+        var btn = event.target.closest('[data-export]');
+        if (!btn) return;
+        el.backupMenu.classList.add('hidden');
+        el.backupBtn.setAttribute('aria-expanded', 'false');
+        exportChat(btn.getAttribute('data-export'));
+      });
+      document.addEventListener('click', function (event) {
+        if (el.backupMenu.classList.contains('hidden')) return;
+        if (el.backupMenu.contains(event.target) || el.backupBtn.contains(event.target)) return;
+        el.backupMenu.classList.add('hidden');
+        el.backupBtn.setAttribute('aria-expanded', 'false');
+      });
+    }
 
     // 방식 3가지
     if (el.modeCards) {
@@ -1773,7 +2704,10 @@
       });
     }
     document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') closeLightbox();
+      if (event.key === 'Escape') {
+        closeLightbox();
+        if (state.trashOpen) closeTrash();
+      }
     });
 
     el.input.addEventListener('keydown', function (event) {
