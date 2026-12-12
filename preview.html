@@ -71,8 +71,10 @@
     }));
   }
 
+  var realFetch = window.fetch.bind(window);
   window.fetch = function (input, init) {
     var url = String(input).replace('https://preview.invalid', '');
+    if (url.indexOf('/api/') !== 0) return realFetch(input, init);  // index.html 등은 그대로
     var publicItems = ITEMS.map(function (it) {
       var copy = JSON.parse(JSON.stringify(it));
       delete copy.__image;
