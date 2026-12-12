@@ -327,7 +327,7 @@
     if (which === 'room') {
       box.innerHTML = state.roomMode === 'meeting'
         ? (state.includeGemini
-          ? '아직 회의가 없어요.<br>주제를 적으면 뮤즈 → 피클 → 제미나이가 이어서 답해요.'
+          ? '아직 회의가 없어요.<br>주제를 적으면 제미나이가 먼저 답하고, 그다음은 직전 발언자를 뺀 나머지가 무작위로 이어요.'
           : '아직 회의가 없어요.<br>주제를 적으면 뮤즈가 먼저 답하고 피클이 이어받아요.')
         : '아직 대화가 없어요.<br>피클 AI에게 한 가지만 물어보세요.';
     } else {
@@ -384,9 +384,9 @@
     try { sessionStorage.setItem(TURNS_KEY, String(state.meetingTurns)); } catch (err) { /* ignore */ }
   }
 
-  /** 회의 구성원 안내 문구 */
+  /** 회의 구성원·순서 안내 문구 */
   function meetingChain() {
-    return state.includeGemini ? '뮤즈 → 피클 → 제미나이' : '뮤즈 → 피클';
+    return state.includeGemini ? '제미나이부터 · 직전 발언자 빼고 랜덤' : '뮤즈 → 피클';
   }
 
   function readIncludeGemini() {
@@ -515,6 +515,11 @@
       .then(function () {
         input.value = '';
         return sync(true);
+      })
+      .then(function () {
+        // 제미나이는 1~2초 만에 답하므로 바로 한 번 더 받아 온다
+        setTimeout(function () { sync(true); }, 2500);
+        setTimeout(function () { sync(true); }, 7000);
       })
       .catch(function (err) {
         if (err.code !== 'unauthorized') toast('보내지 못했어요: ' + err.message);
