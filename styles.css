@@ -598,6 +598,8 @@ button:focus-visible, textarea:focus-visible, input:focus-visible {
 .compose-card {
   max-height: 68dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   background: var(--white);
   opacity: 1;
   transition: max-height .26s ease, opacity .18s ease;

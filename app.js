@@ -660,13 +660,17 @@
   // ------------------------------------------------------------ session
   function loadSession() {
     try {
-      var raw = sessionStorage.getItem(SESSION_KEY);
+      var raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
       if (!raw) return null;
       var parsed = JSON.parse(raw);
       if (!parsed || !parsed.token) return null;
       if (parsed.exp && Date.now() > parsed.exp) {
+        localStorage.removeItem(SESSION_KEY);
         sessionStorage.removeItem(SESSION_KEY);
         return null;
+      }
+      if (!localStorage.getItem(SESSION_KEY)) {
+        localStorage.setItem(SESSION_KEY, raw);
       }
       return parsed;
     } catch (err) {
@@ -675,9 +679,9 @@
   }
 
   function saveSession(payload) {
-    var exp = payload.expires_at ? Date.parse(payload.expires_at) : Date.now() + 24 * 3600 * 1000;
+    var exp = payload.expires_at ? Date.parse(payload.expires_at) : Date.now() + 30 * 24 * 3600 * 1000;
     var session = { token: payload.session_token, email: payload.email || '', exp: exp };
-    try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch (err) { /* private mode */ }
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch (err) { /* private mode */ }
     return session;
   }
 
@@ -689,6 +693,7 @@
     state.imagePending = {};
     state.imageFailed = {};
     state.renderKey = '';
+    try { localStorage.removeItem(SESSION_KEY); } catch (err) { /* ignore */ }
     try { sessionStorage.removeItem(SESSION_KEY); } catch (err) { /* ignore */ }
     if (state.timer) { clearInterval(state.timer); state.timer = null; }
     if (state.hiddenTimer) { clearInterval(state.hiddenTimer); state.hiddenTimer = null; }
