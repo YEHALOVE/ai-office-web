@@ -43,8 +43,8 @@
   var FORMAT_NAMES = {
     text: '텍스트', table: '표', code: '코드', prompt: '프롬프트', svg: '도해', image: '이미지'
   };
-  var AI_TARGETS = ['pickle', 'muse', 'gemini', 'groq', 'zai'];
-  var AI_TARGET_NAMES = { pickle: '피클', muse: '뮤즈', gemini: '제미나이', groq: 'Groq', zai: 'Z.ai' };
+  var AI_TARGETS = ['pickle', 'muse', 'gemini', 'groq', 'zai', 'keyring'];
+  var AI_TARGET_NAMES = { pickle: '피클', muse: '뮤즈', gemini: '제미나이', groq: 'Groq', zai: 'Z.ai', keyring: '키링' };
   // 🎭 역할 배정 프리셋 — 서버 meeting.ROLE_PRESETS 와 같은 id·이름을 쓴다.
   var ROLE_PRESETS = [
     { id: 'free', label: '기본(자유)', help: '역할 없이 각자 자유롭게 답해요.' },
@@ -65,8 +65,8 @@
   // 자동 회의는 켜져 있는 AI 멤버 수만큼 늘어난다 — 서버에 키가 없는 AI는 빠진다.
   // (모두 켜지면 5자: 제미나이 · Groq · Z.ai · 메타 뮤즈 · 피클)
   // 발화자 이름·말풍선 색 구분
-  var SPEAKERS = { pickle: '피클 AI', gemini: '제미나이', groq: 'Groq', zai: 'Z.ai' };
-  var AGENTS = { pickle: 'pickle', gemini: 'gemini', groq: 'groq', zai: 'zai' };
+  var SPEAKERS = { pickle: '피클 AI', gemini: '제미나이', groq: 'Groq', zai: 'Z.ai', keyring: '키링' };
+  var AGENTS = { pickle: 'pickle', gemini: 'gemini', groq: 'groq', zai: 'zai', keyring: 'keyring' };
   // 자동 동기화 간격 — 3초마다 가볍게 /api/muse-chat/feed 만 받아 거의 실시간으로 맞춘다.
   // (health 는 처음 한 번 + 수동 새로고침 때만)
   var POLL_MS = 3000;
@@ -88,7 +88,7 @@
     // 질문에서 고른 AI(1개면 단독, 2개 이상이면 한 번에)
     askTargets: ['pickle'],
     // ⚔️ 각자 비교에서 고른 AI
-    compareTargets: ['gemini', 'groq', 'zai', 'muse', 'pickle'],
+    compareTargets: ['gemini', 'groq', 'zai', 'keyring', 'muse', 'pickle'],
     meetingTurns: 4,
     // 💬 토론만 / ⚡ 실행까지
     meetingMode: 'discuss',
@@ -223,7 +223,7 @@
     var members = ['제미나이'];
     if (groqOn()) members.push('Groq');
     if (zaiOn()) members.push('Z.ai');
-    members.push('메타 뮤즈', '피클');
+    members.push('키링', '메타 뮤즈', '피클');
     return members;
   }
 
@@ -941,7 +941,7 @@
 
   // ------------------------------------------- 🔔 새 답변 알림(진동·소리·탭 제목)
   function baseTitle() {
-    return 'AI 비서실 · 피클 · 메타 뮤즈 · 제미나이 · Groq · Z.ai';
+    return 'AI 비서실 · 피클 · 메타 뮤즈 · 제미나이 · Groq · Z.ai · 키링';
   }
 
   function readNotifyMute() {
@@ -1688,7 +1688,7 @@
 
   // ---------------------------------------------------- 💬 이어서 묻기
   function aiTargetOf(source) {
-    var map = { pickle: 'pickle', gemini: 'gemini', groq: 'groq', zai: 'zai' };
+    var map = { pickle: 'pickle', gemini: 'gemini', groq: 'groq', zai: 'zai', keyring: 'keyring' };
     return map[source] || 'muse';
   }
 
@@ -1767,6 +1767,7 @@
     if (/피클/.test(text)) return 'pickle';
     if (/제미나이|gemini/i.test(text)) return 'gemini';
     if (/groq/i.test(text)) return 'groq';
+    if (/키링|keyring/i.test(text)) return 'keyring';
     if (/z\.?ai|지피|glm/i.test(text)) return 'zai';
     if (/뮤즈|muse/i.test(text)) return 'muse';
     return '';
