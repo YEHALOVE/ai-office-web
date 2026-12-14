@@ -30,7 +30,6 @@
   --c-gemini: #2b6cb0;
   --c-groq: #7c3aed;
   --c-zai: #0e7490;
-  --c-keyring: #0d9488;
 }
 
 * { box-sizing: border-box; }
@@ -467,7 +466,6 @@ button:focus-visible, textarea:focus-visible, input:focus-visible {
 .row.gemini .avatar { background: var(--c-gemini); }
 .row.groq .avatar { background: var(--c-groq); }
 .row.zai .avatar { background: var(--c-zai); }
-.row.keyring .avatar { background: var(--c-keyring); }
 .group-row .avatar { font-size: 15px; background: #4b6b8a; }
 
 .speaker {
@@ -480,7 +478,6 @@ button:focus-visible, textarea:focus-visible, input:focus-visible {
 .row.gemini .speaker { color: #215b93; }
 .row.groq .speaker { color: #6228c4; }
 .row.zai .speaker { color: #0a5d74; }
-.row.keyring .speaker { color: #0f766e; }
 
 /* 말풍선 + 말풍선 바깥 메타(시각·상태·턴 배지) */
 .bubble-line { display: flex; align-items: flex-end; gap: 5px; min-width: 0; max-width: 100%; }
@@ -839,14 +836,12 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 .group-card.gemini { border-left-color: var(--c-gemini); }
 .group-card.groq { border-left-color: var(--c-groq); }
 .group-card.zai { border-left-color: var(--c-zai); }
-.group-card.keyring { border-left-color: var(--c-keyring); }
 .group-name-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
 .group-name { font-size: 12.5px; font-weight: 800; color: var(--navy); }
 .group-card.pickle .group-name { color: var(--c-pickle); }
 .group-card.gemini .group-name { color: var(--c-gemini); }
 .group-card.groq .group-name { color: var(--c-groq); }
 .group-card.zai .group-name { color: var(--c-zai); }
-.group-card.keyring .group-name { color: var(--c-keyring); }
 .group-state { font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
 .group-state.done { color: #166534; background: #dcfce7; }
 .group-state.wait { color: var(--orange-dark); background: var(--orange-soft); }
