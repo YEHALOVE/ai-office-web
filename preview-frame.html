@@ -23,6 +23,8 @@
     var h = parseInt(q.get('h') || '844', 10);
     var scale = parseFloat(q.get('scale') || '1');
     var frame = document.getElementById('frame');
+    var bust = q.get('v');
+    if (bust) frame.src = 'preview.html?v=' + bust;
     frame.width = w;
     frame.height = h;
     frame.style.width = w + 'px';
