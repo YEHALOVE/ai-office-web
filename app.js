@@ -1518,7 +1518,7 @@
       ));
     } else if (item.status === 'skipped') {
       frag.appendChild(badgeLine(
-        '⏭️ 이번 주자 건너뜀' + (meeting ? ' · ' + turnsText(item) : ''), 'skipped'
+        meeting ? '⏭️ 이번 주자 건너뜀 · ' + turnsText(item) : '⏭️ 사용자가 건너뛰었습니다', 'skipped'
       ));
     } else if (item.status === 'pending') {
       frag.appendChild(statusLine(
