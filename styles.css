@@ -1377,3 +1377,19 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
   .mode-name { font-size: 13px; white-space: normal; }
   .mode-desc { font-size: 11px; margin-left: auto; text-align: right; white-space: nowrap; }
 }
+
+
+/* 질문 보내기 버튼이 입력창 높이만큼 늘어나 보이지 않게 */
+.input-row { align-items: flex-end; }
+.send {
+  align-self: flex-end;
+  min-height: 46px;
+  height: 46px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (min-width: 768px) {
+  .send { min-height: 52px; height: 52px; }
+}

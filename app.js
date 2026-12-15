@@ -3008,7 +3008,12 @@
       // 접힌 바를 누르면 바로 적을 수 있게 커서를 둔다
       setTimeout(function () { try { el.input.focus(); } catch (err) { /* ignore */ } }, 80);
     }
-    if (changed && !next) scrollFeedToEnd();
+    if (changed && !next) {
+      scrollFeedToEnd();
+      // 펼치면 맨 위(방식 선택)부터 보이게 — 스크롤이 남아 있으면 첫 카드가 잘린다
+      var card = $('compose-card');
+      if (card) card.scrollTop = 0;
+    }
     updateComposeSummary();
   }
 
