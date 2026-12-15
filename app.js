@@ -1572,7 +1572,7 @@
       }
       row.appendChild(node('span', 'live-text', icon + ' ' + text));
       row.appendChild(skipButton(entry.target, '⏭️ 중단'));
-      if (first.meeting_id) row.appendChild(endButton(entry.target, '⏹️ 회의 끝내기'));
+      if (first.meeting_id) row.appendChild(endButton(entry.target, '⏹️ 끝내기'));
       el.liveBar.appendChild(row);
     });
     if (entries.length > 3) {

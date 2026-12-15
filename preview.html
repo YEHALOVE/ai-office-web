@@ -366,6 +366,10 @@
     var LABEL = {gemini: '제미나이', groq: 'Groq', zai: 'Z.ai', adot: '에이닷올', eeum: '이음큐브',
       pickle: '피클 AI', 'agent-room': '메타 뮤즈', muse: '메타 뮤즈'};
 
+    // ?gone=1 이면 이미 끝난(서버에 없는) 회의를 흉내 낸다 — '중단하지 못했어요' 대신
+    // '이미 끝난 대화예요' 로 안내되는지 확인하는 용도.
+    var GONE = /(\?|&)gone=1/.test(location.search);
+
     function at(offsetSec) {
       return new Date(Date.now() - 120000 + offsetSec * 1000).toISOString();
     }
@@ -436,6 +440,7 @@
         var src = nextSource(idx);
         follow = item({id: 'mt' + idx, source: src, status: 'pending', turn_index: idx, max_turns: max,
           meeting_id: latest.meeting_id, topic: latest.topic, participants: latest.participants,
+          origin: 'relay',
           created_at: new Date(Date.now() + 1000).toISOString(),
           message: '[자동 회의 ' + idx + '/' + max + '] 주제: ' + latest.topic + '\n\n직전 답변 (' +
             (LABEL[latest.source] || 'AI') + '):\n' + latest.reply + '\n\n' + (LABEL[src] || 'AI') + ', 이어서 답해 주세요.'});
@@ -467,6 +472,12 @@
       var payload = null;
       try { payload = init && init.body ? JSON.parse(init.body) : null; } catch (e) { payload = null; }
 
+      if (GONE && (u.indexOf('/api/muse-chat/skip') > -1 || u.indexOf('/api/muse-chat/stop') > -1)) {
+        // 서버에 없는 회의(재배포 뒤)에 중단을 보낸 경우 — 404 nothing to stop
+        return Promise.resolve({
+          ok: false, status: 404, json: function () { return Promise.resolve({detail: 'nothing to stop'}); }
+        });
+      }
       if (u.indexOf('/api/health') > -1) body = HEALTH;
       else if (u.indexOf('/api/muse-chat/feed') > -1) {
         body = {ok: true, count: items.length, items: items.slice()};
