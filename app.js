@@ -249,7 +249,7 @@
     return true;
   }
 
-  /** 회의 참가자 이름을 서버와 같은 순서로 만든다(제미나이 · Groq · Z.ai · 무료 3사 · 뮤즈 · 피클) */
+  /** 회의 참가자 이름을 서버와 같은 순서로 만든다(제미나이 · Groq · Z.ai · 무료 2사 · 뮤즈 · 피클) */
   function meetingMembersList() {
     var members = ['제미나이'];
     if (groqOn()) members.push('Groq');
@@ -3113,7 +3113,7 @@
     });
   }
 
-  /** 👥 전체 / 🇰🇷 모두의 AI 3사 / 지우기 — 손가락 한 번으로 대상 바꾸기 */
+  /** 👥 전체 / 🇰🇷 모두의 AI 2사 / 지우기 — 손가락 한 번으로 대상 바꾸기 */
   function applyMemberPreset(kind) {
     var shown = AI_TARGETS.filter(function (name) { return memberOn(name); });
     var next;
@@ -3492,7 +3492,7 @@
       body.include_gemini = true;
       body.include_groq = true;
       body.include_zai = true;
-      // 무료 '모두의 AI' 3사 — 서버가 health 로 알려 준 준비 상태대로 보낸다
+      // 무료 '모두의 AI' 2사 — 서버가 health 로 알려 준 준비 상태대로 보낸다
       body.include_adot = memberOn('adot');
       body.include_eeum = memberOn('eeum');
       body.mode = state.meetingMode;
