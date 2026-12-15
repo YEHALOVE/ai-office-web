@@ -1056,8 +1056,8 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 }
 
 /* =========================================================================
-   2026-12-16 UI 개선 — AI 8명(무료 모두의 AI 3사 포함) · 390px 모바일 우선
-   - 멤버 칩에 브랜드 색·아이콘·준비 상태를 넣고, 전체/무료 3사/지우기를 한 줄에
+   2026-12-16 UI 개선 — AI 7명(무료 모두의 AI 2사 포함) · 390px 모바일 우선
+   - 멤버 칩에 브랜드 색·아이콘·준비 상태를 넣고, 전체/무료 2사/지우기를 한 줄에
    - 지금 누구에게 묻는지 입력창 위에 항상 보이게(target-strip)
    - 누르기 쉬운 크기(최소 40px)와 또렷한 대비
    ========================================================================= */
@@ -1065,22 +1065,17 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 :root {
   --c-adot: #e02b20;      /* SKT */
   --c-eeum: #1f6feb;      /* KT·다음 */
-  --c-toktok: #f6c800;    /* Kakao */
 }
 
 /* ---- 새 멤버의 말풍선 색 ---- */
 .row.adot .avatar { background: var(--c-adot); }
 .row.eeum .avatar { background: var(--c-eeum); }
-.row.toktok .avatar { background: var(--c-toktok); color: #4a3600; }
 .row.adot .speaker { color: #a4241c; }
 .row.eeum .speaker { color: #1a56b0; }
-.row.toktok .speaker { color: #8a6a00; }
 .group-card.adot { border-left-color: var(--c-adot); }
 .group-card.eeum { border-left-color: var(--c-eeum); }
-.group-card.toktok { border-left-color: var(--c-toktok); }
 .group-card.adot .group-name { color: var(--c-adot); }
 .group-card.eeum .group-name { color: var(--c-eeum); }
-.group-card.toktok .group-name { color: #8a6a00; }
 
 /* ---- 빠른 선택 줄 ---- */
 .member-quick {
@@ -1108,7 +1103,6 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
   background: linear-gradient(135deg, #eef5ff, #f7fbff);
   color: #17447f;
 }
-.quick-select.key { border-color: #f3d27a; background: #fffdf2; color: #7a5b00; }
 .quick-select.ghost { color: #6d8298; border-style: dashed; }
 
 /* ---- AI 멤버 칩 그리드 ---- */
@@ -1177,7 +1171,6 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 .ai-pick .c-zai { --chip: var(--c-zai); }
 .ai-pick .c-adot { --chip: var(--c-adot); }
 .ai-pick .c-eeum { --chip: var(--c-eeum); }
-.ai-pick .c-toktok { --chip: #c99b00; }
 
 /* ---- 지금 대상 표시 ---- */
 .target-strip {
@@ -1214,7 +1207,6 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 .target-strip .t-chip.c-zai { border-color: #bcdbe4; color: #0a5d74; }
 .target-strip .t-chip.c-adot { border-color: #f5c3bf; color: #a4241c; }
 .target-strip .t-chip.c-eeum { border-color: #c2d5f7; color: #1a56b0; }
-.target-strip .t-chip.c-toktok { border-color: #f0dd9a; color: #7a5b00; }
 
 /* ---- 방식 카드: 누르기 쉽고 선택이 또렷하게 ---- */
 .mode-card {
@@ -1247,4 +1239,108 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
   .mode-desc { font-size: 9.5px; }
   .compose-card { max-height: 80dvh; }
   .target-strip { font-size: 10.5px; }
+}
+
+
+/* =========================================================================
+   2026-12-16 반응형 — 모바일(≤640) / 태블릿(≥768) / 데스크톱(≥1024)
+   모바일은 카톡형 풀폭 피드 + 접히는 질문창, 태블릿부터는 폭을 넓게 쓰고
+   입력창을 2단(방식·대상 | 역할·형태)으로 펼쳐 스크롤을 줄인다.
+   ========================================================================= */
+
+.app { max-width: 880px; }
+
+/* 모바일: 기록 도구를 한 줄로 접어 피드가 넓게 보이게 */
+@media (max-width: 640px) {
+  .feed-tools {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 5px 8px 6px;
+  }
+  .feed-tools::-webkit-scrollbar { display: none; }
+  .feed-tools .tool-row { flex: 0 0 auto; gap: 4px; }
+  .search-box { flex: 0 0 124px; }
+  .view-pills { flex: 0 0 auto; }
+  .tool-btn.star-only { padding: 3px 7px; font-size: 10.5px; white-space: nowrap; }
+  .quick-select { min-height: 34px; }
+  .target-strip { margin-bottom: 8px; }
+  .compose-head { flex-wrap: wrap; gap: 4px 8px; }
+  .compose-collapse { margin-left: auto; }
+}
+
+/* 태블릿 — 폭을 넓히고 글자를 키운다 */
+@media (min-width: 768px) {
+  .app { max-width: 1040px; }
+  .topbar { padding: 9px 18px; }
+  .brand-name { font-size: 16.5px; }
+  .brand-tag { font-size: 11.5px; }
+  .feed { padding: 16px 22px 18px; }
+  .feed-tools { padding: 6px 16px 7px; }
+  .feed-tools .search-box { flex: 0 1 260px; }
+  .row { gap: 10px; margin-bottom: 14px; }
+  .row-main { max-width: 74%; }
+  .bubble { font-size: 15.5px; line-height: 1.66; padding: 10px 14px; }
+  .avatar { width: 36px; height: 36px; font-size: 15px; }
+  .speaker { font-size: 12.5px; }
+  .thread-foot { margin-left: 46px; gap: 7px; }
+  .foot-btn { padding: 5px 13px; font-size: 12px; }
+  .compose-inner { padding: 12px 18px 16px; }
+  .compose-card { max-height: 64dvh; }
+  .mode-cards { gap: 9px; }
+  .mode-card { min-height: 76px; padding: 9px 11px; }
+  .mode-name { font-size: 14px; }
+  .mode-desc { font-size: 11.5px; }
+  .pills.ai-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .ai-pick .ai-chip { min-height: 48px; font-size: 13px; }
+  .ai-pick .ai-chip .ai-brand { display: inline; }
+  .input-row { gap: 10px; }
+  .input-main textarea { min-height: 62px; font-size: 15px; }
+  .send { min-width: 104px; font-size: 15px; }
+  .modal-card { max-width: 620px; }
+  .drawer-card { max-width: 680px; }
+}
+
+/* 데스크톱 — 입력창을 2단으로: 왼쪽 방식·대상, 오른쪽 역할·형태·빠른칩 */
+@media (min-width: 1024px) {
+  .app { max-width: 1160px; }
+  .topbar { padding: 10px 24px; }
+  .feed { padding: 20px 34px 22px; }
+  .row-main { max-width: 68%; }
+  .bubble { font-size: 16px; }
+  .compose-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-areas:
+      "head   head"
+      "target target"
+      "mode   mode"
+      "pick   roles"
+      "pick   formats"
+      "quick  quick"
+      "follow follow"
+      "input  input";
+    column-gap: 22px;
+    padding: 14px 24px 18px;
+  }
+  .compose-head { grid-area: head; }
+  .target-strip { grid-area: target; }
+  #mode-block { grid-area: mode; }
+  #pick-block, #meeting-block { grid-area: pick; }
+  #role-block { grid-area: roles; }
+  #format-block { grid-area: formats; }
+  .quick-row { grid-area: quick; }
+  .quick-add { grid-column: 1 / -1; }
+  .followup-box { grid-area: follow; }
+  .input-row { grid-area: input; }
+  .compose-card { max-height: 62dvh; }
+  .ai-pick .ai-chip { min-height: 52px; }
+  .pills.ai-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* 아주 넓은 화면 — 말풍선이 지나치게 길어지지 않게 */
+@media (min-width: 1400px) {
+  .row-main { max-width: 62%; }
 }

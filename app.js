@@ -43,14 +43,14 @@
   var FORMAT_NAMES = {
     text: '텍스트', table: '표', code: '코드', prompt: '프롬프트', svg: '도해', image: '이미지'
   };
-  // 화면 칩 순서 — 내 AI 2명 → 유료 키 AI 3명 → 무료 '모두의 AI' 3사
-  var AI_TARGETS = ['pickle', 'muse', 'gemini', 'groq', 'zai', 'adot', 'eeum', 'toktok'];
+  // 화면 칩 순서 — 내 AI 2명 → 유료 키 AI 3명 → 무료 '모두의 AI' 2사
+  var AI_TARGETS = ['pickle', 'muse', 'gemini', 'groq', 'zai', 'adot', 'eeum'];
   var AI_TARGET_NAMES = {
     pickle: '피클', muse: '뮤즈', gemini: '제미나이', groq: 'Groq', zai: 'Z.ai',
-    adot: '에이닷올', eeum: '이음큐브', toktok: '톡톡박사'
+    adot: '에이닷올', eeum: '이음큐브'
   };
-  // 무료 '모두의 AI' 3사 — 키 없이 도는 멤버(톡톡박사만 쿠키 필요)
-  var MODU_TARGETS = ['adot', 'eeum', 'toktok'];
+  // 무료 '모두의 AI' 2사 — 키 없이 익명 세션으로 도는 멤버
+  var MODU_TARGETS = ['adot', 'eeum'];
   // 🎭 역할 배정 프리셋 — 서버 meeting.ROLE_PRESETS 와 같은 id·이름을 쓴다.
   var ROLE_PRESETS = [
     { id: 'free', label: '기본(자유)', help: '역할 없이 각자 자유롭게 답해요.' },
@@ -73,20 +73,20 @@
   // 발화자 이름·말풍선 색 구분
   var SPEAKERS = {
     pickle: '피클 AI', gemini: '제미나이', groq: 'Groq', zai: 'Z.ai',
-    adot: '에이닷올', eeum: '이음큐브', toktok: '톡톡박사'
+    adot: '에이닷올', eeum: '이음큐브'
   };
   var AGENTS = {
     pickle: 'pickle', gemini: 'gemini', groq: 'groq', zai: 'zai',
-    adot: 'adot', eeum: 'eeum', toktok: 'toktok'
+    adot: 'adot', eeum: 'eeum'
   };
   // 칩에 붙는 작은 이름표(브랜드)
   var AI_BRANDS = {
     pickle: '내 AI', muse: '메타', gemini: 'Google', groq: '무료·초고속', zai: 'GLM',
-    adot: 'SKT', eeum: 'KT·다음', toktok: 'Kakao'
+    adot: 'SKT', eeum: 'KT·다음'
   };
   var AI_EMOJI = {
     pickle: '🥒', muse: '🎭', gemini: '✨', groq: '⚡', zai: '🧠',
-    adot: '📞', eeum: '🔎', toktok: '💬'
+    adot: '📞', eeum: '🔎'
   };
   // 자동 동기화 간격 — 3초마다 가볍게 /api/muse-chat/feed 만 받아 거의 실시간으로 맞춘다.
   // (health 는 처음 한 번 + 수동 새로고침 때만)
@@ -161,10 +161,9 @@
     geminiOn: null,
     // true=Z.ai 포함, false=서버에 ZAI_API_KEY 없음, null=아직 모름(포함으로 본다)
     zaiOn: null,
-    // 무료 '모두의 AI' 3사 — 에이닷올·이음큐브는 늘 켜지고, 톡톡박사는 쿠키가 있어야 한다
+    // 무료 '모두의 AI' 2사 — 익명 세션이라 늘 켜진다(키를 끄면 흐린 칩으로 보인다)
     adotOn: null,
     eeumOn: null,
-    toktokOn: null,
     // ---- 기록 보기·정리 ----
     // all(최신순) · day(일별, 기본) · week(주별) · month(월별)
     view: 'day',
@@ -243,11 +242,10 @@
     return state.zaiOn !== false;
   }
 
-  /** 무료 3사 멤버가 지금 답할 수 있는 상태인지 (모르면 되는 것으로 본다) */
+  /** 무료 2사 멤버가 지금 답할 수 있는 상태인지 (모르면 되는 것으로 본다) */
   function memberOn(name) {
     if (name === 'adot') return state.adotOn !== false;
     if (name === 'eeum') return state.eeumOn !== false;
-    if (name === 'toktok') return state.toktokOn !== false;
     return true;
   }
 
@@ -268,14 +266,13 @@
     return members.length + '자 토론 (' + members.join(' · ') + ')';
   }
 
-  /** 1턴을 맡는 AI 이름 (서버도 Groq → 제미나이 → Z.ai → 에이닷올 → 이음큐브 → 톡톡박사 순) */
+  /** 1턴을 맡는 AI 이름 (서버도 Groq → 제미나이 → Z.ai → 에이닷올 → 이음큐브 순) */
   function firstSpeakerName() {
     if (groqOn()) return 'Groq';
     if (state.geminiOn !== false) return '제미나이';
     if (zaiOn()) return 'Z.ai';
     if (memberOn('adot')) return '에이닷올';
     if (memberOn('eeum')) return '이음큐브';
-    if (memberOn('toktok')) return '톡톡박사';
     return '메타 뮤즈';
   }
 
@@ -856,7 +853,7 @@
     restartPolling();
   }
 
-  /** /api/health로 키·쿠키가 필요한 AI(제미나이·Groq·Z.ai·톡톡박사)의 준비 상태를 맞춘다. */
+  /** /api/health로 키가 필요한 AI(제미나이·Groq·Z.ai)와 무료 2사의 준비 상태를 맞춘다. */
   function loadHealth() {
     if (!RELAY_URL) return Promise.resolve(false);
     return fetch(RELAY_URL + '/api/health')
@@ -866,10 +863,9 @@
         state.groqOn = Boolean(data.groq_configured);
         state.zaiOn = Boolean(data.zai_configured);
         state.geminiOn = Boolean(data.gemini_configured);
-        // 에이닷올·이음큐브는 무로그인 익명 세션이라 늘 켜지고, 톡톡박사만 쿠키가 있어야 한다.
+        // 에이닷올·이음큐브는 무로그인 익명 세션이라 늘 켜진다.
         if (typeof data.adot_configured === 'boolean') state.adotOn = data.adot_configured;
         if (typeof data.eeum_configured === 'boolean') state.eeumOn = data.eeum_configured;
-        if (typeof data.toktok_configured === 'boolean') state.toktokOn = data.toktok_configured;
         dropUnavailableTargets();
         updateCompose();
         return true;
@@ -877,7 +873,7 @@
       .catch(function () { return false; /* 상태를 못 읽으면 지금 안내를 그대로 둔다 */ });
   }
 
-  /** 쿠키·키가 없어 지금 답할 수 없는 AI는 고른 목록에서 조용히 뺀다(톡톡박사 쿠키 없음 등). */
+  /** 키가 없어 지금 답할 수 없는 AI는 고른 목록에서 조용히 뺀다. */
   function dropUnavailableTargets() {
     var ask = state.askTargets.filter(function (name) {
       return MODU_TARGETS.indexOf(name) < 0 || memberOn(name);
@@ -1747,7 +1743,7 @@
   function aiTargetOf(source) {
     var map = {
       pickle: 'pickle', gemini: 'gemini', groq: 'groq', zai: 'zai',
-      adot: 'adot', eeum: 'eeum', toktok: 'toktok'
+      adot: 'adot', eeum: 'eeum'
     };
     return map[source] || 'muse';
   }
@@ -1830,7 +1826,6 @@
     if (/z\.?ai|지피|glm/i.test(text)) return 'zai';
     if (/에이닷|adot|a\.ll|skt/i.test(text)) return 'adot';
     if (/이음큐브|eeum|kt|다음/i.test(text)) return 'eeum';
-    if (/톡톡박사|톡톡|kakao|카카오/i.test(text)) return 'toktok';
     if (/뮤즈|muse/i.test(text)) return 'muse';
     return '';
   }
@@ -3120,7 +3115,7 @@
     } else if (kind === 'modu') {
       next = MODU_TARGETS.filter(function (name) { return memberOn(name); });
       if (!next.length) {
-        toast('무료 3사가 아직 준비 전이에요 · 톡톡박사는 쿠키를 등록해 주세요');
+        toast('무료 2사가 지금 꺼져 있어요 · relay 환경변수에서 켜면 바로 참여해요');
         return;
       }
     } else {
@@ -3136,54 +3131,10 @@
     saveSettings();
     paintAiPick();
     updateCompose();
-    toast((kind === 'modu' ? '모두의 AI 3사' : kind === 'all' ? '전체 AI' : '기본 선택') +
+    toast((kind === 'modu' ? '모두의 AI 2사' : kind === 'all' ? '전체 AI' : '기본 선택') +
       ' · ' + pickNames(next));
   }
 
-  function openToktokModal() {
-    if (!el.toktokModal) return;
-    el.toktokModal.classList.remove('hidden');
-    if (el.toktokStatus) el.toktokStatus.textContent = state.toktokOn === false
-      ? '지금은 쿠키가 없어 톡톡박사가 쉽니다.'
-      : '쿠키가 등록되어 있어요.';
-    setTimeout(function () { try { el.toktokCookie.focus(); } catch (err) { /* ignore */ } }, 60);
-  }
-
-  function closeToktokModal() {
-    if (!el.toktokModal) return;
-    el.toktokModal.classList.add('hidden');
-    if (el.toktokCookie) el.toktokCookie.value = '';
-  }
-
-  function submitToktokCookie() {
-    var text = el.toktokCookie ? String(el.toktokCookie.value || '').trim() : '';
-    if (!text) { toast('복사한 cURL이나 쿠키 값을 붙여넣어 주세요'); return; }
-    if (el.toktokSend) el.toktokSend.disabled = true;
-    if (el.toktokStatus) el.toktokStatus.textContent = '등록하는 중…';
-    api('/api/toktok-cookie', { method: 'POST', body: { cookie: text } })
-      .then(function (data) {
-        var ok = data && data.toktok_configured;
-        state.toktokOn = Boolean(ok);
-        if (el.toktokStatus) {
-          el.toktokStatus.textContent = ok
-            ? (data.verified === false
-              ? '저장했지만 카카오 인증이 확인되지 않았어요. 새로 복사해 다시 시도해 주세요.'
-              : '등록 완료 — 이제 톡톡박사가 회의·비교에 참여해요.')
-            : '등록하지 못했어요.';
-        }
-        if (ok) {
-          closeToktokModal();
-          loadHealth();
-          toast('톡톡박사 쿠키를 등록했어요');
-        }
-      })
-      .catch(function (err) {
-        if (el.toktokStatus) {
-          el.toktokStatus.textContent = (err && err.message) || '등록에 실패했어요';
-        }
-      })
-      .then(function () { if (el.toktokSend) el.toktokSend.disabled = false; });
-  }
 
   function paintAiPick() {
     if (!el.aiPick) return;
@@ -3199,7 +3150,7 @@
       if (state_) state_.textContent = ready ? '' : '준비 전';
       btn.title = ready
         ? (AI_TARGET_NAMES[name] || name) + '에게 묻기'
-        : (AI_TARGET_NAMES[name] || name) + ' — 쿠키·키 등록 전이에요(등록하면 바로 참여)';
+        : (AI_TARGET_NAMES[name] || name) + ' — 키 등록 전이에요(켜면 바로 참여)';
     });
   }
 
@@ -3289,8 +3240,7 @@
   function toggleAiTarget(name) {
     if (AI_TARGETS.indexOf(name) < 0) return;
     if (!memberOn(name) && MODU_TARGETS.indexOf(name) > -1) {
-      toast(AI_TARGET_NAMES[name] + '는 아직 준비 전이에요 · ' +
-        (name === 'toktok' ? '카카오 쿠키(TOKTOK_COOKIE) 등록 후 참여해요' : '키를 켜면 바로 참여해요'));
+      toast(AI_TARGET_NAMES[name] + '는 지금 꺼져 있어요 · relay 환경변수에서 켜면 바로 참여해요');
     }
     var list = currentPick().slice();
     var at = list.indexOf(name);
@@ -3538,7 +3488,6 @@
       // 무료 '모두의 AI' 3사 — 서버가 health 로 알려 준 준비 상태대로 보낸다
       body.include_adot = memberOn('adot');
       body.include_eeum = memberOn('eeum');
-      body.include_toktok = memberOn('toktok');
       body.mode = state.meetingMode;
       return { url: '/api/muse-chat/meeting', body: body };
     }
@@ -3616,13 +3565,6 @@
     el.memberQuick = $('member-quick');
     el.memberHelp = $('member-help');
     el.composeTargets = $('compose-targets');
-    el.toktokKey = $('toktok-key');
-    el.toktokModal = $('toktok-modal');
-    el.toktokCookie = $('toktok-cookie');
-    el.toktokStatus = $('toktok-status');
-    el.toktokSend = $('toktok-send');
-    el.toktokClose = $('toktok-close');
-    el.toktokCancel = $('toktok-cancel');
     el.meetingBlock = $('meeting-block');
     el.turns = $('turns');
     el.meetingMode = $('meeting-mode');
@@ -3817,20 +3759,12 @@
         toggleAiTarget(chip.getAttribute('data-ai'));
       });
     }
-    // 👥 전체 / 🇰🇷 무료 3사 / 지우기 / 🔑 톡톡 쿠키
+    // 👥 전체 / 🇰🇷 모두의 AI 2사 / 지우기
     if (el.memberQuick) {
       el.memberQuick.addEventListener('click', function (event) {
         var pick = event.target.closest('[data-select]');
-        if (pick) { applyMemberPreset(pick.getAttribute('data-select')); return; }
-        if (event.target.closest('#toktok-key')) openToktokModal();
-      });
-    }
-    if (el.toktokSend) el.toktokSend.addEventListener('click', submitToktokCookie);
-    if (el.toktokClose) el.toktokClose.addEventListener('click', closeToktokModal);
-    if (el.toktokCancel) el.toktokCancel.addEventListener('click', closeToktokModal);
-    if (el.toktokModal) {
-      el.toktokModal.addEventListener('click', function (event) {
-        if (event.target === el.toktokModal) closeToktokModal();
+        if (!pick) return;
+        applyMemberPreset(pick.getAttribute('data-select'));
       });
     }
     // 💬 토론만 / ⚡ 실행까지

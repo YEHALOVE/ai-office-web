@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#bacee0">
-  <meta name="description" content="피클·메타 뮤즈·제미나이·Groq·Z.ai와 무료 모두의 AI 3사(에이닷올·이음큐브·톡톡박사)가 함께 토론하는 AI 비서실">
+  <meta name="description" content="피클·메타 뮤즈·제미나이·Groq·Z.ai와 무료 모두의 AI 2사(에이닷올·이음큐브)가 함께 토론하는 AI 비서실">
   <title>AI 비서실 · 디자인 미리보기</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="styles.css">
@@ -17,7 +17,7 @@
     <div class="login-card">
       <div class="logo-mark" aria-hidden="true">AI</div>
       <h1>AI 비서실</h1>
-      <p class="muted">피클 AI·메타 뮤즈·제미나이·Groq·Z.ai, 그리고 무료 <strong>모두의 AI 3사</strong>(에이닷올·이음큐브·톡톡박사)가 함께 쓰는 웹 비서실이에요.<br>허용된 구글 계정으로 한 번 로그인하면 30일간 유지돼요.</p>
+      <p class="muted">피클 AI·메타 뮤즈·제미나이·Groq·Z.ai, 그리고 무료 <strong>모두의 AI 2사</strong>(에이닷올·이음큐브)가 함께 쓰는 웹 비서실이에요.<br>허용된 구글 계정으로 한 번 로그인하면 30일간 유지돼요.</p>
       <div id="google-button" class="google-button"></div>
       <p id="login-error" class="error hidden"></p>
       <p id="setup-warning" class="setup hidden">
@@ -34,7 +34,7 @@
         <span class="logo-mark small" aria-hidden="true">AI</span>
         <span class="brand-text">
           <span class="brand-name">AI 비서실</span>
-          <span class="brand-tag">피클 · 뮤즈 · AI 8명 (무료 3사 포함)</span>
+          <span class="brand-tag">피클 · 뮤즈 · AI 7명</span>
         </span>
       </div>
       <div class="who">
@@ -102,7 +102,7 @@
             <div class="target-strip" id="compose-targets" aria-live="polite"></div>
 
             <!-- 1단계 · 방식 -->
-            <div class="compose-block">
+            <div class="compose-block" id="mode-block">
               <div class="block-head">
                 <span class="block-num">1</span>
                 <span class="block-title">어떤 방식으로 할까요?</span>
@@ -132,8 +132,7 @@
               </div>
               <div class="member-quick" id="member-quick" role="group" aria-label="AI 빠른 선택">
                 <button class="quick-select" type="button" data-select="all">👥 전체</button>
-                <button class="quick-select modu" type="button" data-select="modu">🇰🇷 모두의 AI 3사</button>
-                <button class="quick-select key" type="button" id="toktok-key" title="카카오 톡톡박사 쿠키 등록">🔑 톡톡 쿠키</button>
+                <button class="quick-select modu" type="button" data-select="modu">🇰🇷 모두의 AI 2사</button>
                 <button class="quick-select ghost" type="button" data-select="clear">지우기</button>
               </div>
               <div class="pills ai-pick" id="ai-pick" role="group" aria-label="AI 고르기">
@@ -158,11 +157,8 @@
                 <button class="pill format ai-chip c-eeum" type="button" data-ai="eeum" aria-pressed="false">
                   <span class="ai-dot" aria-hidden="true">🔎</span><span class="ai-label">이음큐브</span><span class="ai-brand">KT·다음</span><span class="ai-state" aria-hidden="true"></span>
                 </button>
-                <button class="pill format ai-chip c-toktok" type="button" data-ai="toktok" aria-pressed="false">
-                  <span class="ai-dot" aria-hidden="true">💬</span><span class="ai-label">톡톡박사</span><span class="ai-brand">Kakao</span><span class="ai-state" aria-hidden="true"></span>
-                </button>
               </div>
-              <p class="opt-help" id="member-help">초록 점 = 지금 바로 답하는 AI · 흐린 칩 = 쿠키·키 등록 전</p>
+              <p class="opt-help" id="member-help">켜면 바로 답하는 AI · 흐린 칩 = 키 등록 전</p>
             </div>
 
             <!-- 2단계 · 토론 설정 (자동 토론일 때만) -->
@@ -192,7 +188,7 @@
                 </div>
               </div>
               <p class="opt-help" id="meeting-help">💬 토론만 — 토론하고 마지막에 결론만 정리해요.</p>
-              <div class="meeting-members" id="members">8자 토론 (에이닷올 · 이음큐브 · 제미나이 · Groq · Z.ai · 메타 뮤즈 · 피클)</div>
+              <div class="meeting-members" id="members">7자 토론 (에이닷올 · 이음큐브 · 제미나이 · Groq · Z.ai · 메타 뮤즈 · 피클)</div>
             </div>
 
             <!-- 2단계 · 🎭 역할 배정 (회의·비교·질문 모두) -->
@@ -212,7 +208,7 @@
             </div>
 
             <!-- 3단계 · 답변 형태 -->
-            <div class="compose-block">
+            <div class="compose-block" id="format-block">
               <div class="block-head">
                 <span class="block-num">3</span>
                 <span class="block-title">답변 형태</span>
@@ -333,22 +329,6 @@
       </div>
     </div>
 
-    <div id="toktok-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="toktok-title">
-      <div class="modal-card">
-        <div class="modal-head">
-          <strong id="toktok-title">🔑 톡톡박사 쿠키 등록</strong>
-          <button class="modal-close" id="toktok-close" type="button" aria-label="닫기">×</button>
-        </div>
-        <p class="modal-help">ai4all.kakao.com 로그인 → DevTools → Network → 요청 우클릭 → <strong>Copy as cURL</strong> 을 그대로 붙여넣으세요. 쿠키는 이 화면에 저장되지 않고 relay 서버 메모리에만 들어가요(재배포 후 유지하려면 Render 환경변수 <code>TOKTOK_COOKIE</code>).</p>
-        <textarea id="toktok-cookie" rows="4" placeholder="curl 'https://ai4all.kakao.com/api/v1/users/me' -H 'cookie: webid=...; _kawlt=...'"></textarea>
-        <p id="toktok-status" class="modal-note"></p>
-        <div class="modal-foot">
-          <button class="modal-ghost" id="toktok-cancel" type="button">닫기</button>
-          <button class="modal-primary" id="toktok-send" type="button">쿠키 등록</button>
-        </div>
-      </div>
-    </div>
-
     <div id="toast" class="toast hidden" role="status"></div>
   </main>
 
@@ -361,8 +341,8 @@
         token: 'preview-token', email: 'preview@local', exp: Date.now() + 86400000
       }));
     } catch (e) {}
-    var HEALTH = {"ok": true, "configured": true, "agent_keys_configured": true, "session_configured": true, "items": 8, "pending": 0, "stopped": 0, "trash_entries": 0, "gemini_configured": true, "gemini_model": "gemini-3.5-flash-lite", "groq_configured": true, "groq_model": "openai/gpt-oss-120b", "zai_configured": true, "zai_model": "glm-4.7-flash", "adot_configured": true, "adot_model": "b2c_core_agent", "eeum_configured": true, "eeum_model": "auto", "toktok_configured": false, "modu_members": {"adot": {"label": "에이닷올", "configured": true}, "eeum": {"label": "이음큐브", "configured": true}, "toktok": {"label": "톡톡박사", "configured": false}}, "role_presets": [{"id": "free", "label": "기본(자유)", "desc": "역할 없이 각자 자유롭게 답해요."}, {"id": "balanced", "label": "균형 토론", "desc": "낙관·실행 vs 리스크·반대 vs 창의 vs 가성비"}, {"id": "squad", "label": "실전 기획팀", "desc": "리서치 · 기획 · 실행 · 검증으로 분업"}, {"id": "judge", "label": "엄격 심사", "desc": "모두 심사위원 — 감점 기준으로 냉정하게"}], "features": ["follow_up", "quick_chips", "role_presets", "execute_dispatch"], "image_models": {"gemini": "gemini-3.5-flash-lite", "groq": "qwen/qwen3.8-27b", "zai": "glm-4.6v-flash"}, "commit": "preview", "server_time": "2026-12-16T02:40:00+09:00"};
-    var ITEMS = [{"id": "m3", "message": "[자동 회의 3/3] 주제: 모두의 AI 3사 중 무엇부터 쓸까?", "source": "pickle", "status": "done", "reply": "정리하면 이래요.\n① 검색·자료 확인은 **이음큐브** ② 전화·예약 대행은 **에이닷올** ③ 짧은 대화·아이디어는 **톡톡박사**.\n🏆 1등 안: 이음큐브 — 9.1점 (출처가 붙어 확인이 쉬움)", "reply_image_data_url": null, "created_at": "2026-12-15T17:52:00Z", "replied_at": "2026-12-15T17:52:00Z", "acked": false, "meeting_id": "mm1", "topic": "모두의 AI 3사 중 무엇부터 쓸까?", "turn_index": 3, "max_turns": 3, "turns_left": 0, "origin": "user", "participants": ["agent-room", "pickle", "adot", "eeum"], "image_data_url": null, "mode": "discuss", "group_id": null, "group_kind": null, "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "m2", "message": "[자동 회의 2/3] 주제: 모두의 AI 3사 중 무엇부터 쓸까?", "source": "eeum", "status": "done", "reply": "검색 결과를 붙여 정리하면, 세 서비스 모두 12월 15일 시작했고 역할이 다릅니다. 자료를 찾고 출처를 확인하는 일은 이음큐브가 가장 편했습니다.", "reply_image_data_url": null, "created_at": "2026-12-15T17:51:10Z", "replied_at": "2026-12-15T17:51:10Z", "acked": false, "meeting_id": "mm1", "topic": "모두의 AI 3사 중 무엇부터 쓸까?", "turn_index": 2, "max_turns": 3, "turns_left": 1, "origin": "user", "participants": ["agent-room", "pickle", "adot", "eeum"], "image_data_url": null, "mode": "discuss", "group_id": null, "group_kind": null, "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "m1", "message": "[자동 회의 1/3] 주제: 모두의 AI 3사 중 무엇부터 쓸까?", "source": "adot", "status": "done", "reply": "전화·예약처럼 실제로 일을 대신하는 쪽은 에이닷올이 강해요. 생활 정보도 잘 붙여 줍니다.", "reply_image_data_url": null, "created_at": "2026-12-15T17:50:20Z", "replied_at": "2026-12-15T17:50:20Z", "acked": false, "meeting_id": "mm1", "topic": "모두의 AI 3사 중 무엇부터 쓸까?", "turn_index": 1, "max_turns": 3, "turns_left": 2, "origin": "user", "participants": ["agent-room", "pickle", "adot", "eeum"], "image_data_url": null, "mode": "discuss", "group_id": null, "group_kind": null, "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "c3", "message": "[비교] 블로그 글 제목 3개만 뽑아 줘", "source": "eeum", "status": "done", "reply": "1) 모두의 AI 3사, 한 달 써 보고 남은 것\n2) 무료 AI로 전화 예약까지? 실제 사용기\n3) 검색형 AI 고르는 기준 3가지", "reply_image_data_url": null, "created_at": "2026-12-15T15:20:00Z", "replied_at": "2026-12-15T15:20:00Z", "acked": false, "meeting_id": null, "topic": "[비교] 블로그 글 제목 3개만 뽑아 줘", "turn_index": 1, "max_turns": 1, "turns_left": 0, "origin": "user", "participants": ["eeum"], "image_data_url": null, "mode": "discuss", "group_id": "g1", "group_kind": "compare", "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "c2", "message": "[비교] 블로그 글 제목 3개만 뽑아 줘", "source": "adot", "status": "done", "reply": "1) 요금 0원 AI 3종 비교\n2) 예약·증명서, AI가 대신 해 준다\n3) 초보자를 위한 모두의 AI 시작법", "reply_image_data_url": null, "created_at": "2026-12-15T15:19:30Z", "replied_at": "2026-12-15T15:19:30Z", "acked": false, "meeting_id": null, "topic": "[비교] 블로그 글 제목 3개만 뽑아 줘", "turn_index": 1, "max_turns": 1, "turns_left": 0, "origin": "user", "participants": ["adot"], "image_data_url": null, "mode": "discuss", "group_id": "g1", "group_kind": "compare", "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "c1", "message": "[비교] 블로그 글 제목 3개만 뽑아 줘", "source": "gemini", "status": "done", "reply": "1) 무료 AI 시대, 무엇이 달라지나\n2) 3사 서비스 장단점 표\n3) 실생활 활용 5가지", "reply_image_data_url": null, "created_at": "2026-12-15T15:19:00Z", "replied_at": "2026-12-15T15:19:00Z", "acked": false, "meeting_id": null, "topic": "[비교] 블로그 글 제목 3개만 뽑아 줘", "turn_index": 1, "max_turns": 1, "turns_left": 0, "origin": "user", "participants": ["gemini"], "image_data_url": null, "mode": "discuss", "group_id": "g1", "group_kind": "compare", "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "s2", "message": "오늘 마감되는 이벤트 있어?", "source": "muse", "status": "done", "reply": "오늘 마감 2건, 내일 마감 3건이 있어요. 마감 임박 순으로 정리해 드릴게요.", "reply_image_data_url": null, "created_at": "2026-12-15T13:05:00Z", "replied_at": "2026-12-15T13:05:00Z", "acked": false, "meeting_id": null, "topic": "오늘 마감되는 이벤트 있어?", "turn_index": 1, "max_turns": 1, "turns_left": 0, "origin": "user", "participants": ["muse"], "image_data_url": null, "mode": "discuss", "group_id": null, "group_kind": null, "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "s1", "message": "내일 아침 브리핑 미리 만들어 줘", "source": "pickle", "status": "done", "reply": "내일 6시 브리핑에 날씨·일정·마감 이벤트를 담아 둘게요.", "reply_image_data_url": null, "created_at": "2026-12-15T12:40:00Z", "replied_at": "2026-12-15T12:40:00Z", "acked": false, "meeting_id": null, "topic": "내일 아침 브리핑 미리 만들어 줘", "turn_index": 1, "max_turns": 1, "turns_left": 0, "origin": "user", "participants": ["pickle"], "image_data_url": null, "mode": "discuss", "group_id": null, "group_kind": null, "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}];
+    var HEALTH = {"ok": true, "configured": true, "agent_keys_configured": true, "session_configured": true, "items": 8, "pending": 0, "stopped": 0, "trash_entries": 0, "gemini_configured": true, "gemini_model": "gemini-3.5-flash-lite", "groq_configured": true, "groq_model": "openai/gpt-oss-120b", "zai_configured": true, "zai_model": "glm-4.7-flash", "adot_configured": true, "adot_model": "b2c_core_agent", "eeum_configured": true, "eeum_model": "auto", "modu_members": {"adot": {"label": "에이닷올", "configured": true}, "eeum": {"label": "이음큐브", "configured": true}}, "role_presets": [{"id": "free", "label": "기본(자유)", "desc": "역할 없이 각자 자유롭게 답해요."}, {"id": "balanced", "label": "균형 토론", "desc": "낙관·실행 vs 리스크·반대 vs 창의 vs 가성비"}, {"id": "squad", "label": "실전 기획팀", "desc": "리서치 · 기획 · 실행 · 검증으로 분업"}, {"id": "judge", "label": "엄격 심사", "desc": "모두 심사위원 — 감점 기준으로 냉정하게"}], "features": ["follow_up", "quick_chips", "role_presets", "execute_dispatch"], "image_models": {"gemini": "gemini-3.5-flash-lite", "groq": "qwen/qwen3.8-27b", "zai": "glm-4.6v-flash"}, "commit": "preview", "server_time": "2026-12-16T02:40:00+09:00"};
+    var ITEMS = [{"id": "m3", "message": "[자동 회의 3/3] 주제: 모두의 AI 두 서비스 중 무엇부터 쓸까?", "source": "pickle", "status": "done", "reply": "정리하면 이래요.\n① 검색·자료 확인은 **이음큐브** ② 전화·예약 대행은 **에이닷올**.\n🏆 1등 안: 이음큐브 — 9.1점 (출처가 붙어 확인이 쉬움)", "reply_image_data_url": null, "created_at": "2026-12-15T17:52:00Z", "replied_at": "2026-12-15T17:52:00Z", "acked": false, "meeting_id": "mm1", "topic": "모두의 AI 두 서비스 중 무엇부터 쓸까?", "turn_index": 3, "max_turns": 3, "turns_left": 0, "origin": "user", "participants": ["agent-room", "pickle", "adot", "eeum"], "image_data_url": null, "mode": "discuss", "group_id": null, "group_kind": null, "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "m2", "message": "[자동 회의 2/3] 주제: 모두의 AI 두 서비스 중 무엇부터 쓸까?", "source": "eeum", "status": "done", "reply": "검색 결과를 붙여 정리하면 두 서비스 모두 12월 15일 시작했고 역할이 다릅니다. 자료를 찾고 출처를 확인하는 일은 이음큐브가 가장 편했습니다.", "reply_image_data_url": null, "created_at": "2026-12-15T17:51:10Z", "replied_at": "2026-12-15T17:51:10Z", "acked": false, "meeting_id": "mm1", "topic": "모두의 AI 두 서비스 중 무엇부터 쓸까?", "turn_index": 2, "max_turns": 3, "turns_left": 1, "origin": "user", "participants": ["agent-room", "pickle", "adot", "eeum"], "image_data_url": null, "mode": "discuss", "group_id": null, "group_kind": null, "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "m1", "message": "[자동 회의 1/3] 주제: 모두의 AI 두 서비스 중 무엇부터 쓸까?", "source": "adot", "status": "done", "reply": "전화·예약처럼 실제로 일을 대신하는 쪽은 에이닷올이 강해요. 생활 정보도 잘 붙여 줍니다.", "reply_image_data_url": null, "created_at": "2026-12-15T17:50:20Z", "replied_at": "2026-12-15T17:50:20Z", "acked": false, "meeting_id": "mm1", "topic": "모두의 AI 두 서비스 중 무엇부터 쓸까?", "turn_index": 1, "max_turns": 3, "turns_left": 2, "origin": "user", "participants": ["agent-room", "pickle", "adot", "eeum"], "image_data_url": null, "mode": "discuss", "group_id": null, "group_kind": null, "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "c3", "message": "[비교] 블로그 글 제목 3개만 뽑아 줘", "source": "eeum", "status": "done", "reply": "1) 모두의 AI, 한 달 써 보고 남은 것\n2) 무료 AI로 전화 예약까지? 실제 사용기\n3) 검색형 AI 고르는 기준 3가지", "reply_image_data_url": null, "created_at": "2026-12-15T15:20:00Z", "replied_at": "2026-12-15T15:20:00Z", "acked": false, "meeting_id": null, "topic": "[비교] 블로그 글 제목 3개만 뽑아 줘", "turn_index": 1, "max_turns": 1, "turns_left": 0, "origin": "user", "participants": ["eeum"], "image_data_url": null, "mode": "discuss", "group_id": "g1", "group_kind": "compare", "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "c2", "message": "[비교] 블로그 글 제목 3개만 뽑아 줘", "source": "adot", "status": "done", "reply": "1) 요금 0원 AI 비교\n2) 예약·증명서, AI가 대신 해 준다\n3) 초보자를 위한 모두의 AI 시작법", "reply_image_data_url": null, "created_at": "2026-12-15T15:19:30Z", "replied_at": "2026-12-15T15:19:30Z", "acked": false, "meeting_id": null, "topic": "[비교] 블로그 글 제목 3개만 뽑아 줘", "turn_index": 1, "max_turns": 1, "turns_left": 0, "origin": "user", "participants": ["adot"], "image_data_url": null, "mode": "discuss", "group_id": "g1", "group_kind": "compare", "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "c1", "message": "[비교] 블로그 글 제목 3개만 뽑아 줘", "source": "gemini", "status": "done", "reply": "1) 무료 AI 시대, 무엇이 달라지나\n2) 두 서비스 장단점 표\n3) 실생활 활용 5가지", "reply_image_data_url": null, "created_at": "2026-12-15T15:19:00Z", "replied_at": "2026-12-15T15:19:00Z", "acked": false, "meeting_id": null, "topic": "[비교] 블로그 글 제목 3개만 뽑아 줘", "turn_index": 1, "max_turns": 1, "turns_left": 0, "origin": "user", "participants": ["gemini"], "image_data_url": null, "mode": "discuss", "group_id": "g1", "group_kind": "compare", "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "s2", "message": "오늘 마감되는 이벤트 있어?", "source": "muse", "status": "done", "reply": "오늘 마감 2건, 내일 마감 3건이 있어요. 마감 임박 순으로 정리해 드릴게요.", "reply_image_data_url": null, "created_at": "2026-12-15T13:05:00Z", "replied_at": "2026-12-15T13:05:00Z", "acked": false, "meeting_id": null, "topic": "오늘 마감되는 이벤트 있어?", "turn_index": 1, "max_turns": 1, "turns_left": 0, "origin": "user", "participants": ["muse"], "image_data_url": null, "mode": "discuss", "group_id": null, "group_kind": null, "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "s1", "message": "내일 아침 브리핑 미리 만들어 줘", "source": "pickle", "status": "done", "reply": "내일 6시 브리핑에 날씨·일정·마감 이벤트를 담아 둘게요.", "reply_image_data_url": null, "created_at": "2026-12-15T12:40:00Z", "replied_at": "2026-12-15T12:40:00Z", "acked": false, "meeting_id": null, "topic": "내일 아침 브리핑 미리 만들어 줘", "turn_index": 1, "max_turns": 1, "turns_left": 0, "origin": "user", "participants": ["pickle"], "image_data_url": null, "mode": "discuss", "group_id": null, "group_kind": null, "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}];
     window.fetch = function (url) {
       var u = String(url || '');
       var body = { ok: true, items: [] };
@@ -376,7 +356,7 @@
     };
     document.addEventListener('DOMContentLoaded', function () {
       var tag = document.querySelector('.brand-tag');
-      if (tag) tag.textContent = '🔍 디자인 미리보기 (가상 데이터) · AI 8명';
+      if (tag) tag.textContent = '🔍 디자인 미리보기 (가상 데이터) · AI 7명';
     });
   })();
   </script>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 비서실 · 화면 크기 미리보기</title>
+  <style>
+    html, body { margin: 0; background: #0b1f3a; }
+    body { display: flex; align-items: flex-start; justify-content: center; padding: 10px; }
+    .stage { transform-origin: top left; }
+    iframe { border: 0; border-radius: 18px; background: #bacee0; display: block; box-shadow: 0 16px 44px rgba(0,0,0,.45); }
+    .cap { position: fixed; left: 10px; bottom: 6px; color: #cbd8e6; font: 11px/1.4 system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <iframe id="frame" src="preview.html" title="AI 비서실 미리보기"></iframe>
+  </div>
+  <p class="cap" id="cap"></p>
+  <script>
+    var q = new URLSearchParams(location.search);
+    var w = parseInt(q.get('w') || '390', 10);
+    var h = parseInt(q.get('h') || '844', 10);
+    var scale = parseFloat(q.get('scale') || '1');
+    var frame = document.getElementById('frame');
+    frame.width = w;
+    frame.height = h;
+    frame.style.width = w + 'px';
+    frame.style.height = h + 'px';
+    document.getElementById('stage').style.transform = 'scale(' + scale + ')';
+    document.getElementById('stage').style.height = (h * scale) + 'px';
+    document.getElementById('stage').style.width = (w * scale) + 'px';
+    document.getElementById('cap').textContent = w + ' × ' + h + ' · 가상 데이터 디자인 미리보기';
+  </script>
+</body>
+</html>
