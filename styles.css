@@ -1413,7 +1413,10 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 
 /* 넓은 화면에서 칩이 눌려 이름이 잘리지 않게: 3열로 넉넉히 */
 @media (min-width: 1024px) and (max-width: 1399px) {
-  .pills.ai-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* 칩 2줄로 정리 — 브랜드 이름표는 숨기고 4열 */
+  .pills.ai-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ai-pick .ai-chip .ai-brand { display: none; }
+  .ai-pick .ai-chip { min-height: 44px; }
 }
 /* 방식 카드 글자가 겹치거나 잘리지 않게 */
 .mode-name { overflow: hidden; text-overflow: ellipsis; }
