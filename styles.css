@@ -1344,3 +1344,35 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 @media (min-width: 1400px) {
   .row-main { max-width: 62%; }
 }
+
+
+/* 390px에서 줄바꿈으로 깨지던 머리글·도구 버튼 정리 */
+.thread-bar { flex-wrap: wrap; row-gap: 4px; }
+.thread-kind, .thread-winner, .thread-time, .period-label, .period-sub, .period-count { white-space: nowrap; }
+.thread-actions { flex: 0 0 auto; white-space: nowrap; margin-left: auto; }
+.tool-mini { white-space: nowrap; }
+
+@media (max-width: 640px) {
+  /* 아이콘만 남겨 머리글 한 줄이 넘치지 않게 */
+  .tool-mini .mini-label { display: none; }
+  .tool-mini { min-height: 30px; padding: 2px 7px; }
+  /* 자주 쓰는 질문 칩은 한 줄 가로 스크롤 */
+  .quick-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .quick-chips::-webkit-scrollbar { display: none; }
+  .quick-chip-btn { white-space: nowrap; }
+}
+
+/* 좁은 화면에서는 방식 카드를 세로 3줄로 — 글자가 잘리지 않고 누르기도 쉽다 */
+@media (max-width: 600px) {
+  .mode-cards { grid-template-columns: 1fr; gap: 5px; }
+  .mode-card {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 9px 11px;
+  }
+  .mode-top { flex: none; }
+  .mode-name { font-size: 13px; white-space: normal; }
+  .mode-desc { font-size: 11px; margin-left: auto; text-align: right; white-space: nowrap; }
+}

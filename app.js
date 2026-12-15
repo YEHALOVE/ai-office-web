@@ -2586,7 +2586,8 @@
   // ---------------------------------------------------- 기간 머리글 · 카드 그리기
   function starButton(thread) {
     var on = Boolean(state.stars[thread.key]);
-    var btn = node('button', 'tool-mini star' + (on ? ' on' : ''), on ? '⭐ 중요' : '☆ 중요');
+    var btn = node('button', 'tool-mini star' + (on ? ' on' : ''), on ? '⭐ ' : '☆ ');
+    btn.appendChild(node('span', 'mini-label', '중요'));
     btn.type = 'button';
     btn.title = on ? '중요 표시 해제' : '중요 표시 (이 브라우저에 저장)';
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -2613,7 +2614,8 @@
   }
 
   function deleteButton(thread) {
-    var btn = node('button', 'tool-mini del', '🗑️ 삭제');
+    var btn = node('button', 'tool-mini del', '🗑️ ');
+    btn.appendChild(node('span', 'mini-label', '삭제'));
     btn.type = 'button';
     btn.title = '이 ' + (thread.kind === 'meeting' ? '회의' : (thread.kind === 'group' ? '묶음' : '질문')) + ' 삭제';
     btn.setAttribute('aria-label', '삭제');
