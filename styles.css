@@ -1320,7 +1320,7 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
       "mode   mode"
       "pick   roles"
       "pick   formats"
-      "quick  quick"
+      "pick   quick"
       "follow follow"
       "input  input";
     column-gap: 22px;
