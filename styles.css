@@ -1393,3 +1393,17 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 @media (min-width: 768px) {
   .send { min-height: 52px; height: 52px; }
 }
+
+
+/* 입력창은 항상 보이게 — 질문창 안을 스크롤해도 전송 줄은 바닥에 붙는다 */
+.compose-card .input-row {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin-top: 8px;
+  padding: 8px 0 2px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0), #fff 18%);
+}
+@media (max-width: 640px) {
+  .compose-card .input-row { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+}
