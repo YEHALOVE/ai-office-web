@@ -1409,3 +1409,16 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 @media (max-width: 640px) {
   .compose-card .input-row { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
 }
+
+
+/* 넓은 화면에서 칩이 눌려 이름이 잘리지 않게: 3열로 넉넉히 */
+@media (min-width: 1024px) and (max-width: 1399px) {
+  .pills.ai-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* 방식 카드 글자가 겹치거나 잘리지 않게 */
+.mode-name { overflow: hidden; text-overflow: ellipsis; }
+.mode-desc { overflow-wrap: anywhere; }
+@media (min-width: 601px) {
+  .mode-card { justify-content: center; }
+  .mode-desc { white-space: normal; }
+}
