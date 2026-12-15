@@ -7,7 +7,7 @@
   <meta name="description" content="피클·메타 뮤즈·제미나이·Groq·Z.ai와 무료 모두의 AI 2사(에이닷올·이음큐브)가 함께 토론하는 AI 비서실">
   <title>AI 비서실 · 디자인 미리보기</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="styles.css?v=42d2cc7c">
+  <link rel="stylesheet" href="styles.css?v=20261216a">
   <script src="config.js"></script>
 </head>
 <body>
@@ -333,34 +333,160 @@
   </main>
 
 
-  <!-- 디자인 미리보기용 스텁: 가상 데이터로 화면만 그립니다(로그인·서버 호출 없음) -->
+  <!-- 디자인 미리보기용 스텁: 가상 데이터로 화면만 그립니다(로그인·서버 호출 없음).
+       ⏭️ 중단 = 이번 주자만 건너뛰고 다음 주자 / ⏹️ 회의 끝내기 = 회의 종료 흐름을
+       서버 없이 그대로 눌러 볼 수 있게 /api/muse-chat/skip · /stop 을 흉내 냅니다. -->
   <script>
   (function () {
     try {
       localStorage.setItem('ai-office-session', JSON.stringify({
         token: 'preview-token', email: 'preview@local', exp: Date.now() + 86400000
       }));
+      localStorage.removeItem('ai-office-archive-v1');
     } catch (e) {}
-    var HEALTH = {"ok": true, "configured": true, "agent_keys_configured": true, "session_configured": true, "items": 8, "pending": 0, "stopped": 0, "trash_entries": 0, "gemini_configured": true, "gemini_model": "gemini-3.5-flash-lite", "groq_configured": true, "groq_model": "openai/gpt-oss-120b", "zai_configured": true, "zai_model": "glm-4.7-flash", "adot_configured": true, "adot_model": "b2c_core_agent", "eeum_configured": true, "eeum_model": "auto", "modu_members": {"adot": {"label": "에이닷올", "configured": true}, "eeum": {"label": "이음큐브", "configured": true}}, "role_presets": [{"id": "free", "label": "기본(자유)", "desc": "역할 없이 각자 자유롭게 답해요."}, {"id": "balanced", "label": "균형 토론", "desc": "낙관·실행 vs 리스크·반대 vs 창의 vs 가성비"}, {"id": "squad", "label": "실전 기획팀", "desc": "리서치 · 기획 · 실행 · 검증으로 분업"}, {"id": "judge", "label": "엄격 심사", "desc": "모두 심사위원 — 감점 기준으로 냉정하게"}], "features": ["follow_up", "quick_chips", "role_presets", "execute_dispatch"], "image_models": {"gemini": "gemini-3.5-flash-lite", "groq": "qwen/qwen3.8-27b", "zai": "glm-4.6v-flash"}, "commit": "preview", "server_time": "2026-12-16T02:40:00+09:00"};
-    var ITEMS = [{"id": "m3", "message": "[자동 회의 3/3] 주제: 모두의 AI 두 서비스 중 무엇부터 쓸까?", "source": "pickle", "status": "done", "reply": "정리하면 이래요.\n① 검색·자료 확인은 **이음큐브** ② 전화·예약 대행은 **에이닷올**.\n🏆 1등 안: 이음큐브 — 9.1점 (출처가 붙어 확인이 쉬움)", "reply_image_data_url": null, "created_at": "2026-12-15T17:52:00Z", "replied_at": "2026-12-15T17:52:00Z", "acked": false, "meeting_id": "mm1", "topic": "모두의 AI 두 서비스 중 무엇부터 쓸까?", "turn_index": 3, "max_turns": 3, "turns_left": 0, "origin": "user", "participants": ["agent-room", "pickle", "adot", "eeum"], "image_data_url": null, "mode": "discuss", "group_id": null, "group_kind": null, "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "m2", "message": "[자동 회의 2/3] 주제: 모두의 AI 두 서비스 중 무엇부터 쓸까?", "source": "eeum", "status": "done", "reply": "검색 결과를 붙여 정리하면 두 서비스 모두 12월 15일 시작했고 역할이 다릅니다. 자료를 찾고 출처를 확인하는 일은 이음큐브가 가장 편했습니다.", "reply_image_data_url": null, "created_at": "2026-12-15T17:51:10Z", "replied_at": "2026-12-15T17:51:10Z", "acked": false, "meeting_id": "mm1", "topic": "모두의 AI 두 서비스 중 무엇부터 쓸까?", "turn_index": 2, "max_turns": 3, "turns_left": 1, "origin": "user", "participants": ["agent-room", "pickle", "adot", "eeum"], "image_data_url": null, "mode": "discuss", "group_id": null, "group_kind": null, "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "m1", "message": "[자동 회의 1/3] 주제: 모두의 AI 두 서비스 중 무엇부터 쓸까?", "source": "adot", "status": "done", "reply": "전화·예약처럼 실제로 일을 대신하는 쪽은 에이닷올이 강해요. 생활 정보도 잘 붙여 줍니다.", "reply_image_data_url": null, "created_at": "2026-12-15T17:50:20Z", "replied_at": "2026-12-15T17:50:20Z", "acked": false, "meeting_id": "mm1", "topic": "모두의 AI 두 서비스 중 무엇부터 쓸까?", "turn_index": 1, "max_turns": 3, "turns_left": 2, "origin": "user", "participants": ["agent-room", "pickle", "adot", "eeum"], "image_data_url": null, "mode": "discuss", "group_id": null, "group_kind": null, "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "c3", "message": "[비교] 블로그 글 제목 3개만 뽑아 줘", "source": "eeum", "status": "done", "reply": "1) 모두의 AI, 한 달 써 보고 남은 것\n2) 무료 AI로 전화 예약까지? 실제 사용기\n3) 검색형 AI 고르는 기준 3가지", "reply_image_data_url": null, "created_at": "2026-12-15T15:20:00Z", "replied_at": "2026-12-15T15:20:00Z", "acked": false, "meeting_id": null, "topic": "[비교] 블로그 글 제목 3개만 뽑아 줘", "turn_index": 1, "max_turns": 1, "turns_left": 0, "origin": "user", "participants": ["eeum"], "image_data_url": null, "mode": "discuss", "group_id": "g1", "group_kind": "compare", "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "c2", "message": "[비교] 블로그 글 제목 3개만 뽑아 줘", "source": "adot", "status": "done", "reply": "1) 요금 0원 AI 비교\n2) 예약·증명서, AI가 대신 해 준다\n3) 초보자를 위한 모두의 AI 시작법", "reply_image_data_url": null, "created_at": "2026-12-15T15:19:30Z", "replied_at": "2026-12-15T15:19:30Z", "acked": false, "meeting_id": null, "topic": "[비교] 블로그 글 제목 3개만 뽑아 줘", "turn_index": 1, "max_turns": 1, "turns_left": 0, "origin": "user", "participants": ["adot"], "image_data_url": null, "mode": "discuss", "group_id": "g1", "group_kind": "compare", "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "c1", "message": "[비교] 블로그 글 제목 3개만 뽑아 줘", "source": "gemini", "status": "done", "reply": "1) 무료 AI 시대, 무엇이 달라지나\n2) 두 서비스 장단점 표\n3) 실생활 활용 5가지", "reply_image_data_url": null, "created_at": "2026-12-15T15:19:00Z", "replied_at": "2026-12-15T15:19:00Z", "acked": false, "meeting_id": null, "topic": "[비교] 블로그 글 제목 3개만 뽑아 줘", "turn_index": 1, "max_turns": 1, "turns_left": 0, "origin": "user", "participants": ["gemini"], "image_data_url": null, "mode": "discuss", "group_id": "g1", "group_kind": "compare", "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "s2", "message": "오늘 마감되는 이벤트 있어?", "source": "muse", "status": "done", "reply": "오늘 마감 2건, 내일 마감 3건이 있어요. 마감 임박 순으로 정리해 드릴게요.", "reply_image_data_url": null, "created_at": "2026-12-15T13:05:00Z", "replied_at": "2026-12-15T13:05:00Z", "acked": false, "meeting_id": null, "topic": "오늘 마감되는 이벤트 있어?", "turn_index": 1, "max_turns": 1, "turns_left": 0, "origin": "user", "participants": ["muse"], "image_data_url": null, "mode": "discuss", "group_id": null, "group_kind": null, "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}, {"id": "s1", "message": "내일 아침 브리핑 미리 만들어 줘", "source": "pickle", "status": "done", "reply": "내일 6시 브리핑에 날씨·일정·마감 이벤트를 담아 둘게요.", "reply_image_data_url": null, "created_at": "2026-12-15T12:40:00Z", "replied_at": "2026-12-15T12:40:00Z", "acked": false, "meeting_id": null, "topic": "내일 아침 브리핑 미리 만들어 줘", "turn_index": 1, "max_turns": 1, "turns_left": 0, "origin": "user", "participants": ["pickle"], "image_data_url": null, "mode": "discuss", "group_id": null, "group_kind": null, "output_formats": ["text"], "parent_id": null, "context_summary": null, "role_preset": "free"}];
-    window.fetch = function (url) {
+
+    var HEALTH = {ok: true, configured: true, agent_keys_configured: true, session_configured: true,
+      items: 11, pending: 1, stopped: 0, skipped: 0, trash_entries: 0,
+      gemini_configured: true, gemini_model: 'gemini-3.5-flash-lite',
+      groq_configured: true, groq_model: 'openai/gpt-oss-120b',
+      zai_configured: true, zai_model: 'glm-4.7-flash',
+      adot_configured: true, adot_model: 'b2c_core_agent',
+      eeum_configured: true, eeum_model: 'auto',
+      modu_members: {adot: {label: '에이닷올', configured: true}, eeum: {label: '이음큐브', configured: true}},
+      role_presets: [
+        {id: 'free', label: '기본(자유)', desc: '역할 없이 각자 자유롭게 답해요.'},
+        {id: 'balanced', label: '균형 토론', desc: '낙관·실행 vs 리스크·반대 vs 창의 vs 가성비'},
+        {id: 'squad', label: '실전 기획팀', desc: '리서치 · 기획 · 실행 · 검증으로 분업'},
+        {id: 'judge', label: '엄격 심사', desc: '모두 심사위원 — 감점 기준으로 냉정하게'}
+      ],
+      features: ['follow_up', 'quick_chips', 'role_presets', 'execute_dispatch', 'skip_turn', 'end_meeting'],
+      image_models: {gemini: 'gemini-3.5-flash-lite', groq: 'qwen/qwen3.8-27b', zai: 'glm-4.6v-flash'},
+      commit: 'preview', server_time: new Date().toISOString()};
+
+    var LABEL = {gemini: '제미나이', groq: 'Groq', zai: 'Z.ai', adot: '에이닷올', eeum: '이음큐브',
+      pickle: '피클 AI', 'agent-room': '메타 뮤즈', muse: '메타 뮤즈'};
+
+    function at(offsetSec) {
+      return new Date(Date.now() - 120000 + offsetSec * 1000).toISOString();
+    }
+
+    function item(o) {
+      var base = {
+        reply_image_data_url: null, acked: false, image_data_url: null, mode: 'discuss',
+        group_id: null, group_kind: null, output_formats: ['text'], parent_id: null,
+        context_summary: null, role_preset: 'free', has_image: false, has_reply_image: false,
+        stopped: false, stopped_at: null, skipped: false, skipped_at: null, meeting_stopped: false,
+        origin: 'user'
+      };
+      for (var k in o) base[k] = o[k];
+      base.respondent = LABEL[base.source] || '메타 뮤즈';
+      base.deleted_at = null;
+      return base;
+    }
+
+    var TOPIC = '제미나이가 너무 느릴 때 회의를 어떻게 굴릴까?';
+    var PART = ['agent-room', 'pickle', 'gemini', 'groq', 'zai', 'adot', 'eeum'];
+
+    // 진행 중인 7자 회의 — 3턴(제미나이)이 답을 기다리는, 사용자가 겪은 그 장면
+    var items = [
+      item({id: 'mt1', source: 'groq', status: 'done', turn_index: 1, max_turns: 7, meeting_id: 'mm9',
+        topic: TOPIC, participants: PART, created_at: at(0), replied_at: at(2),
+        message: '[자동 회의 1/7] 주제: ' + TOPIC,
+        reply: '바로 할 수 있는 것부터 갑니다. 느린 모델은 회의 중간에 넣지 말고 1턴·마지막 턴에만 부르면 됩니다.'}),
+      item({id: 'mt2', source: 'zai', status: 'done', turn_index: 2, max_turns: 7, meeting_id: 'mm9',
+        topic: TOPIC, participants: PART, created_at: at(3), replied_at: at(5),
+        message: '[자동 회의 2/7] 주제: ' + TOPIC,
+        reply: '반대 의견 하나. 느린 모델을 빼면 토론의 근거가 약해집니다. 기다림을 보여 주는 표시가 낫습니다.'}),
+      item({id: 'mt3', source: 'gemini', status: 'pending', turn_index: 3, max_turns: 7, meeting_id: 'mm9',
+        topic: TOPIC, participants: PART, created_at: at(6),
+        message: '[자동 회의 3/7] 주제: ' + TOPIC})
+    ];
+
+    function nextSource(turn) {
+      var pool = ['eeum', 'adot', 'agent-room'];
+      if (turn >= 7) return 'pickle';
+      return pool[(turn + 1) % pool.length];
+    }
+
+    function scopeItems(body) {
+      if (!body) return [];
+      if (body.meeting_id) return items.filter(function (it) { return it.meeting_id === body.meeting_id; });
+      if (body.group_id) return items.filter(function (it) { return it.group_id === body.group_id; });
+      if (body.item_id) return items.filter(function (it) { return it.id === body.item_id; });
+      return [];
+    }
+
+    function skipMock(body) {
+      var picked = scopeItems(body);
+      var pending = picked.filter(function (it) { return it.status === 'pending'; });
+      if (!pending.length) return {ok: true, count: 0, skipped: [], next: null, reason: 'nothing pending'};
+      var stamp = new Date().toISOString();
+      pending.forEach(function (it) {
+        it.status = 'skipped';
+        it.skipped = true;
+        it.skipped_at = stamp;
+        it.replied_at = stamp;
+        it.reply = '⏭️ ' + (LABEL[it.source] || 'AI') + ' 답변을 기다리지 않고 다음 주자로 넘어갑니다. (사용자가 건너뜀)';
+      });
+      var latest = pending[pending.length - 1];
+      var follow = null;
+      if (latest.meeting_id) {
+        var idx = (Number(latest.turn_index) || 1) + 1;
+        var max = Number(latest.max_turns) || 1;
+        var src = nextSource(idx);
+        follow = item({id: 'mt' + idx, source: src, status: 'pending', turn_index: idx, max_turns: max,
+          meeting_id: latest.meeting_id, topic: latest.topic, participants: latest.participants,
+          created_at: new Date(Date.now() + 1000).toISOString(),
+          message: '[자동 회의 ' + idx + '/' + max + '] 주제: ' + latest.topic + '\n\n직전 답변 (' +
+            (LABEL[latest.source] || 'AI') + '):\n' + latest.reply + '\n\n' + (LABEL[src] || 'AI') + ', 이어서 답해 주세요.'});
+        items.push(follow);
+      }
+      return {ok: true, count: pending.length, skipped: pending.map(function (it) { return it.id; }),
+        next: follow, meeting_finished: !follow};
+    }
+
+    function stopMock(body) {
+      var picked = scopeItems(body);
+      var stopped = [];
+      picked.forEach(function (it) {
+        if (it.meeting_id) it.meeting_stopped = true;
+        if (it.status === 'pending') {
+          it.status = 'stopped';
+          it.stopped = true;
+          it.stopped_at = new Date().toISOString();
+          stopped.push(it.id);
+        }
+      });
+      return {ok: true, count: stopped.length, stopped: stopped, already_answered: []};
+    }
+
+    window.fetch = function (url, init) {
       var u = String(url || '');
-      var body = { ok: true, items: [] };
+      var method = String((init && init.method) || 'GET').toUpperCase();
+      var body = {ok: true, items: []};
+      var payload = null;
+      try { payload = init && init.body ? JSON.parse(init.body) : null; } catch (e) { payload = null; }
+
       if (u.indexOf('/api/health') > -1) body = HEALTH;
-      else if (u.indexOf('/api/muse-chat/feed') > -1) body = { items: ITEMS };
-      else if (u.indexOf('/api/muse-chat/trash') > -1) body = { items: [] };
+      else if (u.indexOf('/api/muse-chat/feed') > -1) {
+        body = {ok: true, count: items.length, items: items.slice()};
+      } else if (u.indexOf('/api/muse-chat/skip') > -1) body = skipMock(payload);
+      else if (u.indexOf('/api/muse-chat/stop') > -1) body = stopMock(payload);
+      else if (u.indexOf('/api/muse-chat/trash') > -1) body = {ok: true, items: []};
+      else if (u.indexOf('/api/auth/me') > -1) body = {kind: 'session', email: 'preview@local', agent: null};
       return Promise.resolve({
         ok: true, status: 200,
         json: function () { return Promise.resolve(body); }
       });
     };
+
     document.addEventListener('DOMContentLoaded', function () {
       var tag = document.querySelector('.brand-tag');
-      if (tag) tag.textContent = '🔍 디자인 미리보기 (가상 데이터) · AI 7명';
+      if (tag) tag.textContent = '🔍 디자인 미리보기 · ⏭️ 중단 / ⏹️ 회의 끝내기 눌러 보세요';
     });
   })();
   </script>
 
-  <script src="app.js?v=74ae4299"></script>
+  <script src="app.js?v=20261216a"></script>
 </body>
 </html>

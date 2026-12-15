@@ -169,6 +169,16 @@ button:focus-visible, textarea:focus-visible, input:focus-visible {
 .stop-btn:disabled { opacity: .55; cursor: default; }
 .live-bar .stop-btn { background: #fee2e2; border-color: #fca5a5; }
 
+/* ⏭️ 중단(이번 주자 건너뛰기) — 회의는 계속되므로 붉은색 대신 주황 계열 */
+.stop-btn.skip {
+  background: #fef3c7; border-color: #fcd34d; color: #92400e;
+}
+.stop-btn.skip:hover { background: #fde68a; }
+.live-bar .stop-btn.skip { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+/* ⏹️ 회의 끝내기 — 되돌릴 수 없이 끝내는 쪽은 붉은색 */
+.stop-btn.end { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
+.stop-btn.end:hover { background: #fecaca; }
+
 /* ------------------------------------------------ 보기 도구 (일별·주별·월별 · 검색) */
 .feed-tools {
   flex: none;
@@ -539,6 +549,7 @@ button:focus-visible, textarea:focus-visible, input:focus-visible {
 }
 .badge-line.meeting { background: rgba(255, 255, 255, .72); color: var(--navy-2); }
 .badge-line.stopped { background: rgba(254, 226, 226, .92); color: #b91c1c; border: 1px solid #fca5a5; }
+.badge-line.skipped { background: rgba(254, 243, 199, .95); color: #92400e; border: 1px solid #fcd34d; }
 
 .status-line {
   display: flex; align-items: center; gap: 7px;
@@ -846,6 +857,7 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 .group-state.done { color: #166534; background: #dcfce7; }
 .group-state.wait { color: var(--orange-dark); background: var(--orange-soft); }
 .group-state.stopped { color: #b91c1c; background: #fee2e2; }
+.group-state.skipped { color: #92400e; background: #fef3c7; }
 .group-body { font-size: 13.5px; line-height: 1.6; min-width: 0; }
 .group-body .rich-p { margin: 0 0 5px; white-space: pre-wrap; }
 .group-body .rich-h { font-weight: 800; margin: 7px 0 3px; color: var(--navy); }
@@ -853,6 +865,7 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 .group-body .table-scroll, .group-body .code-card, .group-body .svg-preview { max-width: 100%; }
 .group-wait { font-size: 12.5px; color: var(--muted); }
 .group-wait.stopped { color: #b91c1c; font-weight: 600; }
+.group-wait.skipped { color: #92400e; font-weight: 600; }
 
 @media (min-width: 720px) {
   .group-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

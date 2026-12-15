@@ -743,7 +743,17 @@
     if (state.token) headers.Authorization = 'Bearer ' + state.token;
     var init = { method: options.method || 'GET', headers: headers };
     if (options.body) init.body = JSON.stringify(options.body);
+    // 서버가 잠든 사이(무료 인스턴스) 요청이 영영 매달리지 않게, 필요할 때만 시간 제한을 건다.
+    var timer = 0;
+    if (options.timeout) {
+      var controller = (typeof AbortController === 'function') ? new AbortController() : null;
+      if (controller) {
+        init.signal = controller.signal;
+        timer = setTimeout(function () { controller.abort(); }, options.timeout);
+      }
+    }
     return fetch(RELAY_URL + path, init).then(function (res) {
+      if (timer) clearTimeout(timer);
       if (res.status === 401) {
         signOut('세션이 만료됐어요. 다시 로그인해 주세요.');
         var expired = new Error('unauthorized');
@@ -759,6 +769,9 @@
         }
         return data;
       });
+    }).catch(function (err) {
+      if (timer) clearTimeout(timer);
+      throw err;
     });
   }
 
@@ -1284,17 +1297,17 @@
     return node('div', 'badge-line' + (extraClass ? ' ' + extraClass : ''), text);
   }
 
-  /** 대기 중 안내 + 그 자리에서 바로 중단 버튼 */
+  /** 대기 중 안내 + 그 자리에서 바로 '중단'(이번 주자만 건너뛰기) */
   function statusLine(text, item) {
     var line = node('div', 'status-line');
     line.appendChild(node('span', 'dot'));
     line.appendChild(node('span', 'status-text', text));
     var target = stopTargetFor(item);
-    if (target) line.appendChild(stopButton(target, '⏹️ 중단'));
+    if (target) line.appendChild(skipButton(target, '⏭️ 중단'));
     return line;
   }
 
-  /** 이 항목을 멈출 때 서버에 보낼 대상 — 회의 > 묶음 > 항목 순. */
+  /** 이 항목을 다룰 때 서버에 보낼 대상 — 회의 > 묶음 > 항목 순. */
   function stopTargetFor(item) {
     if (!item) return null;
     if (item.meeting_id) return { meeting_id: item.meeting_id };
@@ -1303,36 +1316,81 @@
     return null;
   }
 
-  function stopButton(target, label) {
-    var button = node('button', 'stop-btn', label || '⏹️ 중단');
+  /** ⏭️ 중단 — 지금 답을 기다리는 주자만 건너뛰고 다음 주자로 넘어간다(회의는 계속). */
+  function skipButton(target, label) {
+    var button = node('button', 'stop-btn skip', label || '⏭️ 중단');
     button.type = 'button';
-    button.title = '이 대화를 지금 멈춥니다(이미 받은 답변은 그대로 남아요)';
+    button.title = '지금 답을 기다리는 주자만 건너뛰고 바로 다음 주자로 넘어갑니다(회의는 계속돼요)';
     button.addEventListener('click', function (event) {
       event.preventDefault();
       event.stopPropagation();
-      stopConversation(target);
+      runAction('/api/muse-chat/skip', target, 'skip');
     });
     return button;
   }
 
-  /** 진행 중인 대화를 서버에서 멈추고 화면을 새로 맞춘다. */
-  function stopConversation(target) {
+  /** ⏹️ 회의 끝내기 — 이 회의를 여기서 끝낸다(이미 받은 답변은 남는다). */
+  function endButton(target, label) {
+    var button = node('button', 'stop-btn end', label || '⏹️ 회의 끝내기');
+    button.type = 'button';
+    button.title = '이 회의를 여기서 끝냅니다. 이미 받은 답변은 그대로 남아요';
+    button.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      runAction('/api/muse-chat/stop', target, 'end');
+    });
+    return button;
+  }
+
+  var ACTION_TIMEOUT_MS = 12000;
+
+  /**
+   * 진행 중인 대화에 서버 명령을 보낸다(건너뛰기 · 회의 끝내기).
+   * - 이미 끝난 대화(404/409)는 오류가 아니라 "이미 끝난 대화예요"로 알린다.
+   * - 서버가 잠들었거나 응답이 없으면 한 번 더 시도하고, 그래도 안 되면 짧게 안내한다.
+   * - 명령이 성공하면 피드를 다시 맞춰 다음 주자를 바로 그리고, 1.2초 뒤 한 번 더 맞춘다.
+   */
+  function runAction(path, target, kind) {
     if (!target || state.stopping) return;
     state.stopping = true;
     setStopping(true);
-    api('/api/muse-chat/stop', { method: 'POST', body: target })
+    var tries = 0;
+    function attempt() {
+      tries += 1;
+      return api(path, { method: 'POST', body: target, timeout: ACTION_TIMEOUT_MS })
+        .catch(function (err) {
+          if (err && (err.status === 404 || err.status === 409 || err.status === 422)) {
+            return { ok: true, count: 0, benign: true };  // 이미 끝난 대화
+          }
+          if (tries < 2) return attempt();
+          throw err;
+        });
+    }
+    return attempt()
       .then(function (data) {
-        toast(data && data.count ? '중단했어요 · ' + data.count + '건' : '이미 끝난 대화예요');
+        toast(actionToast(kind, data));
         state.imageFailed = {};
         return sync(true, true);
       })
       .catch(function (err) {
-        if (err.code !== 'unauthorized') toast('중단하지 못했어요: ' + err.message);
+        if (err && err.code === 'unauthorized') return;
+        toast(kind === 'skip'
+          ? "건너뛰지 못했어요. 잠시 뒤 '중단'을 한 번 더 눌러 주세요."
+          : "회의를 끝내지 못했어요. 잠시 뒤 다시 눌러 주세요.");
       })
       .then(function () {
         state.stopping = false;
         setStopping(false);
+        setTimeout(function () { sync(true); }, 1200);  // 다음 주자 반영
       });
+  }
+
+  function actionToast(kind, data) {
+    var count = data && typeof data.count === 'number' ? data.count : 0;
+    if (kind === 'end') return count ? '회의를 끝냈어요 · ' + count + '건' : '이미 끝난 대화예요';
+    if (!count) return '이미 끝난 대화예요';
+    if (data && data.next) return '이 주자를 건너뛰었어요 · 다음 주자로 넘어갑니다';
+    return data && data.meeting_finished ? '이 주자를 건너뛰었어요 · 회의 마무리' : '건너뛰었어요';
   }
 
   function setStopping(on) {
@@ -1373,7 +1431,7 @@
     var stateChip = node('span', 'group-state-summary ' + (pendingCount ? 'wait' : (stoppedCount === items.length ? 'stopped' : 'done')),
       pendingCount ? pendingCount + '개 답변 대기' : (stoppedCount === items.length ? '중단됨' : '모두 완료'));
     topicRow.appendChild(stateChip);
-    if (pendingCount) topicRow.appendChild(stopButton(stopTargetFor(first), '⏹️ 중단'));
+    if (pendingCount) topicRow.appendChild(skipButton(stopTargetFor(first), '⏭️ 건너뛰기'));
     head.appendChild(topicRow);
     bubble.appendChild(head);
 
@@ -1384,8 +1442,10 @@
       var nameRow = node('div', 'group-name-row');
       nameRow.appendChild(node('span', 'group-name', speakerName(item.source)));
       if (isWinner) nameRow.appendChild(node('span', 'winner-badge', '🏆 1등 안'));
-      var state = item.status === 'done' ? 'done' : (item.status === 'stopped' ? 'stopped' : 'wait');
-      var stateText = state === 'done' ? '✓ 완료' : (state === 'stopped' ? '⏹ 중단됨' : '⏳ 대기 중');
+      var state = item.status === 'done' ? 'done'
+        : (item.status === 'stopped' ? 'stopped' : (item.status === 'skipped' ? 'skipped' : 'wait'));
+      var stateText = state === 'done' ? '✓ 완료'
+        : (state === 'stopped' ? '⏹ 중단됨' : (state === 'skipped' ? '⏭ 건너뜀' : '⏳ 대기 중'));
       nameRow.appendChild(node('span', 'group-state ' + state, stateText));
       if (item.reply) nameRow.appendChild(copyButton(item.reply));
       card.appendChild(nameRow);
@@ -1395,6 +1455,8 @@
         card.appendChild(body);
       } else if (state === 'stopped') {
         card.appendChild(node('div', 'group-wait stopped', '사용자에 의해 중단됨'));
+      } else if (state === 'skipped') {
+        card.appendChild(node('div', 'group-wait skipped', '이번 주자 건너뜀'));
       } else {
         card.appendChild(node('div', 'group-wait', '답변을 기다려요…'));
       }
@@ -1454,6 +1516,10 @@
       frag.appendChild(badgeLine(
         '⏹️ 사용자에 의해 중단됨' + (meeting ? ' · ' + turnsText(item) : ''), 'stopped'
       ));
+    } else if (item.status === 'skipped') {
+      frag.appendChild(badgeLine(
+        '⏭️ 이번 주자 건너뜀' + (meeting ? ' · ' + turnsText(item) : ''), 'skipped'
+      ));
     } else if (item.status === 'pending') {
       frag.appendChild(statusLine(
         (meeting && item.origin !== 'user' ? '이어서 답하는 중 · ' : '답변을 기다려요 · ') +
@@ -1505,7 +1571,8 @@
         text = speakerName(first.source) + ' 답변 대기';
       }
       row.appendChild(node('span', 'live-text', icon + ' ' + text));
-      row.appendChild(stopButton(entry.target, '⏹️ 중단'));
+      row.appendChild(skipButton(entry.target, '⏭️ 중단'));
+      if (first.meeting_id) row.appendChild(endButton(entry.target, '⏹️ 회의 끝내기'));
       el.liveBar.appendChild(row);
     });
     if (entries.length > 3) {
@@ -2433,7 +2500,7 @@
           group_kind: item.group_kind, turn_index: item.turn_index, max_turns: item.max_turns,
           mode: item.mode, participants: item.participants, output_formats: item.output_formats,
           has_image: item.has_image, has_reply_image: item.has_reply_image,
-          stopped: item.stopped, acked: item.acked, origin: item.origin
+          stopped: item.stopped, acked: item.acked, origin: item.origin, skipped: item.skipped
         };
         changed = true;
       }
@@ -2554,6 +2621,7 @@
         if (item.reply) appendQuote(lines, speakerName(item.source), item.reply);
         if (item.status === 'pending') appendQuote(lines, speakerName(item.source), '(답변 대기 중)');
         if (item.status === 'stopped') appendQuote(lines, speakerName(item.source), '(사용자에 의해 중단됨)');
+        if (item.status === 'skipped') appendQuote(lines, speakerName(item.source), '(이번 주자 건너뜀)');
       });
     });
     return lines.join('\n') + '\n';
@@ -2639,6 +2707,12 @@
     if (thread.kind === 'meeting') {
       var turns = thread.first && thread.first.max_turns ? thread.first.max_turns + '턴' : '';
       bar.appendChild(node('span', 'thread-kind', '🤝 ' + turns + ' · ' + thread.items.length + '개 답변'));
+      // 진행 중인 회의는 여기서도 바로 이번 주자를 건너뛰거나 회의를 끝낼 수 있다
+      var waiting = thread.items.filter(function (it) { return it && it.status === 'pending'; })[0];
+      if (waiting) {
+        bar.appendChild(skipButton(stopTargetFor(waiting), '⏭️ 중단'));
+        bar.appendChild(endButton(stopTargetFor(waiting), '⏹️ 회의 끝내기'));
+      }
     }
     if (winner) {
       bar.appendChild(node('span', 'thread-winner', '🏆 1등 안 · ' + oneLine(winner.label, 16)));
