@@ -1401,8 +1401,10 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
   bottom: 0;
   z-index: 3;
   margin-top: 8px;
-  padding: 8px 0 2px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0), #fff 18%);
+  padding: 9px 0 2px;
+  background: #fff;
+  border-top: 1px solid #e6edf4;
+  box-shadow: 0 -6px 12px rgba(255, 255, 255, .9);
 }
 @media (max-width: 640px) {
   .compose-card .input-row { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
