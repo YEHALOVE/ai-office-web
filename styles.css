@@ -1054,3 +1054,197 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
   .rich-table th, .rich-table td { padding: 5px 7px; }
   .meta { font-size: 10px; }
 }
+
+/* =========================================================================
+   2026-12-16 UI 개선 — AI 8명(무료 모두의 AI 3사 포함) · 390px 모바일 우선
+   - 멤버 칩에 브랜드 색·아이콘·준비 상태를 넣고, 전체/무료 3사/지우기를 한 줄에
+   - 지금 누구에게 묻는지 입력창 위에 항상 보이게(target-strip)
+   - 누르기 쉬운 크기(최소 40px)와 또렷한 대비
+   ========================================================================= */
+
+:root {
+  --c-adot: #e02b20;      /* SKT */
+  --c-eeum: #1f6feb;      /* KT·다음 */
+  --c-toktok: #f6c800;    /* Kakao */
+}
+
+/* ---- 새 멤버의 말풍선 색 ---- */
+.row.adot .avatar { background: var(--c-adot); }
+.row.eeum .avatar { background: var(--c-eeum); }
+.row.toktok .avatar { background: var(--c-toktok); color: #4a3600; }
+.row.adot .speaker { color: #a4241c; }
+.row.eeum .speaker { color: #1a56b0; }
+.row.toktok .speaker { color: #8a6a00; }
+.group-card.adot { border-left-color: var(--c-adot); }
+.group-card.eeum { border-left-color: var(--c-eeum); }
+.group-card.toktok { border-left-color: var(--c-toktok); }
+.group-card.adot .group-name { color: var(--c-adot); }
+.group-card.eeum .group-name { color: var(--c-eeum); }
+.group-card.toktok .group-name { color: #8a6a00; }
+
+/* ---- 빠른 선택 줄 ---- */
+.member-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 0 7px;
+}
+.quick-select {
+  min-height: 32px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px solid #cfe0ee;
+  background: #fff;
+  color: #2f4a63;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .08s ease, background .15s ease;
+}
+.quick-select:active { transform: scale(.97); }
+.quick-select.modu {
+  border-color: #b9d3f5;
+  background: linear-gradient(135deg, #eef5ff, #f7fbff);
+  color: #17447f;
+}
+.quick-select.key { border-color: #f3d27a; background: #fffdf2; color: #7a5b00; }
+.quick-select.ghost { color: #6d8298; border-style: dashed; }
+
+/* ---- AI 멤버 칩 그리드 ---- */
+.pills.ai-pick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow: visible;
+  padding-bottom: 2px;
+}
+.ai-pick .ai-chip {
+  --chip: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 6px 9px;
+  border-radius: 12px;
+  border: 1.5px solid #dbe3ec;
+  background: #fff;
+  color: #33475b;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+.ai-pick .ai-chip .ai-dot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: #f1f5f9;
+  font-size: 12px;
+  line-height: 1;
+}
+.ai-pick .ai-chip .ai-label { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-pick .ai-chip .ai-brand {
+  flex: none;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  color: #8a9bb0;
+  background: #f2f6fa;
+  border-radius: 999px;
+  padding: 1px 5px;
+}
+.ai-pick .ai-chip .ai-state { flex: none; font-size: 8.5px; font-weight: 800; color: #b45309; }
+.ai-pick .ai-chip:active { transform: scale(.985); }
+.ai-pick .ai-chip.active {
+  border-color: var(--chip);
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(100, 116, 139, .14), inset 0 0 0 1px var(--chip);
+  color: #16324c;
+}
+.ai-pick .ai-chip.active .ai-dot { background: var(--chip); color: #fff; }
+.ai-pick .ai-chip.active .ai-brand { background: #eef3f8; color: #4a627a; }
+.ai-pick .ai-chip.unavailable { opacity: .5; border-style: dashed; }
+
+.ai-pick .c-pickle { --chip: var(--c-pickle); }
+.ai-pick .c-muse { --chip: var(--c-muse); }
+.ai-pick .c-gemini { --chip: var(--c-gemini); }
+.ai-pick .c-groq { --chip: var(--c-groq); }
+.ai-pick .c-zai { --chip: var(--c-zai); }
+.ai-pick .c-adot { --chip: var(--c-adot); }
+.ai-pick .c-eeum { --chip: var(--c-eeum); }
+.ai-pick .c-toktok { --chip: #c99b00; }
+
+/* ---- 지금 대상 표시 ---- */
+.target-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 9px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid #e3ecf5;
+  background: #f4f8fc;
+  font-size: 11px;
+  color: #38506a;
+}
+.target-strip:empty { display: none; }
+.target-strip .t-head { font-weight: 800; margin-right: 2px; color: #24405c; }
+.target-strip .t-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid #dbe6f0;
+  background: #fff;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.target-strip .t-chip.off { opacity: .5; border-style: dashed; }
+.target-strip .t-chip.c-pickle { border-color: #bfe3cc; color: #1d7a45; }
+.target-strip .t-chip.c-muse { border-color: #fbd3b6; color: #b8500e; }
+.target-strip .t-chip.c-gemini { border-color: #c3d8ee; color: #215b93; }
+.target-strip .t-chip.c-groq { border-color: #d8c8f7; color: #6228c4; }
+.target-strip .t-chip.c-zai { border-color: #bcdbe4; color: #0a5d74; }
+.target-strip .t-chip.c-adot { border-color: #f5c3bf; color: #a4241c; }
+.target-strip .t-chip.c-eeum { border-color: #c2d5f7; color: #1a56b0; }
+.target-strip .t-chip.c-toktok { border-color: #f0dd9a; color: #7a5b00; }
+
+/* ---- 방식 카드: 누르기 쉽고 선택이 또렷하게 ---- */
+.mode-card {
+  min-height: 64px;
+  border-width: 1.5px;
+  border-radius: 12px;
+  background: #fff;
+}
+.mode-card.active {
+  border-color: var(--orange);
+  background: linear-gradient(180deg, #fff8f2, #fff);
+  box-shadow: 0 0 0 2px rgba(243, 115, 33, .18);
+}
+.mode-emoji { font-size: 15px; }
+.mode-name { font-size: 12.5px; }
+.mode-desc { font-size: 10px; line-height: 1.35; }
+
+/* ---- 모달 안내문 ---- */
+.modal-note { margin: 8px 0 0; font-size: 11.5px; color: #4a627a; line-height: 1.5; }
+.modal-card code { background: #f1f5f9; border-radius: 4px; padding: 0 3px; font-size: 10.5px; }
+
+@media (min-width: 620px) {
+  .pills.ai-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 430px) {
+  .ai-pick .ai-chip { min-height: 44px; padding: 6px 8px; font-size: 12px; }
+  .ai-pick .ai-chip .ai-brand { display: none; }
+  .mode-card { min-height: 68px; padding: 8px 6px; }
+  .mode-desc { font-size: 9.5px; }
+  .compose-card { max-height: 80dvh; }
+  .target-strip { font-size: 10.5px; }
+}

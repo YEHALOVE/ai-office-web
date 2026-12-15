@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#bacee0">
-  <title>AI 비서실 · 피클 · 메타 뮤즈 · 제미나이 · Groq · Z.ai</title>
+  <meta name="description" content="피클·메타 뮤즈·제미나이·Groq·Z.ai와 무료 모두의 AI 3사(에이닷올·이음큐브·톡톡박사)가 함께 토론하는 AI 비서실">
+  <title>AI 비서실 · AI 8명과 함께 (무료 3사 포함)</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="styles.css">
   <script src="config.js"></script>
@@ -17,7 +18,7 @@
     <div class="login-card">
       <div class="logo-mark" aria-hidden="true">AI</div>
       <h1>AI 비서실</h1>
-      <p class="muted">피클 AI·메타 뮤즈·제미나이·Groq·Z.ai가 함께 쓰는 웹 비서실이에요.<br>허용된 구글 계정으로 한 번 로그인하면 30일간 유지돼요.</p>
+      <p class="muted">피클 AI·메타 뮤즈·제미나이·Groq·Z.ai, 그리고 무료 <strong>모두의 AI 3사</strong>(에이닷올·이음큐브·톡톡박사)가 함께 쓰는 웹 비서실이에요.<br>허용된 구글 계정으로 한 번 로그인하면 30일간 유지돼요.</p>
       <div id="google-button" class="google-button"></div>
       <p id="login-error" class="error hidden"></p>
       <p id="setup-warning" class="setup hidden">
@@ -34,7 +35,7 @@
         <span class="logo-mark small" aria-hidden="true">AI</span>
         <span class="brand-text">
           <span class="brand-name">AI 비서실</span>
-          <span class="brand-tag">피클 · 뮤즈 · 제미나이 · Groq · Z.ai</span>
+          <span class="brand-tag">피클 · 뮤즈 · AI 8명 (무료 3사 포함)</span>
         </span>
       </div>
       <div class="who">
@@ -98,6 +99,8 @@
               <span class="compose-head-summary" id="compose-head-summary">💬 AI에게 질문 · 피클</span>
               <button class="compose-collapse" id="compose-collapse" type="button" aria-expanded="true" aria-controls="compose-card" title="입력창을 접어 대화를 화면 가득 봅니다">⌄ 입력창 접기</button>
             </div>
+            <!-- 지금 누구에게 묻는지 한눈에 — 방식·대상 요약 -->
+            <div class="target-strip" id="compose-targets" aria-live="polite"></div>
 
             <!-- 1단계 · 방식 -->
             <div class="compose-block">
@@ -108,15 +111,15 @@
               <div class="mode-cards" id="mode-cards" role="group" aria-label="작업 방식">
                 <button class="mode-card active" type="button" data-work-mode="ask" aria-pressed="true">
                   <span class="mode-top"><span class="mode-emoji" aria-hidden="true">💬</span><span class="mode-name">AI에게 질문</span></span>
-                  <span class="mode-desc">고른 AI에게 바로 물어봐요</span>
+                  <span class="mode-desc">고른 AI에게 바로 질문</span>
                 </button>
                 <button class="mode-card" type="button" data-work-mode="meeting" aria-pressed="false">
                   <span class="mode-top"><span class="mode-emoji" aria-hidden="true">🤝</span><span class="mode-name">다자 자동 토론</span></span>
-                  <span class="mode-desc">순서대로 토론하고 마지막은 피클이 정리</span>
+                  <span class="mode-desc">AI들이 토론, 마지막은 피클 정리</span>
                 </button>
                 <button class="mode-card" type="button" data-work-mode="compare" aria-pressed="false">
                   <span class="mode-top"><span class="mode-emoji" aria-hidden="true">⚔️</span><span class="mode-name">각자 답변 비교</span></span>
-                  <span class="mode-desc">같은 질문에 AI별 답변을 나란히</span>
+                  <span class="mode-desc">같은 질문, AI별 답 나란히</span>
                 </button>
               </div>
             </div>
@@ -128,13 +131,39 @@
                 <span class="block-title" id="pick-title">누구에게 물어볼까요?</span>
                 <span class="block-hint" id="pick-hint">여러 개 고르면 한 번에 답해요</span>
               </div>
-              <div class="pills ai-pick" id="ai-pick" role="group" aria-label="AI 고르기">
-                <button class="pill format active" type="button" data-ai="pickle">피클</button>
-                <button class="pill format" type="button" data-ai="muse">뮤즈</button>
-                <button class="pill format" type="button" data-ai="gemini">제미나이</button>
-                <button class="pill format" type="button" data-ai="groq">Groq</button>
-                <button class="pill format" type="button" data-ai="zai">Z.ai</button>
+              <div class="member-quick" id="member-quick" role="group" aria-label="AI 빠른 선택">
+                <button class="quick-select" type="button" data-select="all">👥 전체</button>
+                <button class="quick-select modu" type="button" data-select="modu">🇰🇷 모두의 AI 3사</button>
+                <button class="quick-select key" type="button" id="toktok-key" title="카카오 톡톡박사 쿠키 등록">🔑 톡톡 쿠키</button>
+                <button class="quick-select ghost" type="button" data-select="clear">지우기</button>
               </div>
+              <div class="pills ai-pick" id="ai-pick" role="group" aria-label="AI 고르기">
+                <button class="pill format ai-chip c-pickle active" type="button" data-ai="pickle" aria-pressed="true">
+                  <span class="ai-dot" aria-hidden="true">🥒</span><span class="ai-label">피클</span><span class="ai-brand">내 AI</span><span class="ai-state" aria-hidden="true"></span>
+                </button>
+                <button class="pill format ai-chip c-muse" type="button" data-ai="muse" aria-pressed="false">
+                  <span class="ai-dot" aria-hidden="true">🎭</span><span class="ai-label">뮤즈</span><span class="ai-brand">메타</span><span class="ai-state" aria-hidden="true"></span>
+                </button>
+                <button class="pill format ai-chip c-gemini" type="button" data-ai="gemini" aria-pressed="false">
+                  <span class="ai-dot" aria-hidden="true">✨</span><span class="ai-label">제미나이</span><span class="ai-brand">Google</span><span class="ai-state" aria-hidden="true"></span>
+                </button>
+                <button class="pill format ai-chip c-groq" type="button" data-ai="groq" aria-pressed="false">
+                  <span class="ai-dot" aria-hidden="true">⚡</span><span class="ai-label">Groq</span><span class="ai-brand">무료·초고속</span><span class="ai-state" aria-hidden="true"></span>
+                </button>
+                <button class="pill format ai-chip c-zai" type="button" data-ai="zai" aria-pressed="false">
+                  <span class="ai-dot" aria-hidden="true">🧠</span><span class="ai-label">Z.ai</span><span class="ai-brand">GLM</span><span class="ai-state" aria-hidden="true"></span>
+                </button>
+                <button class="pill format ai-chip c-adot" type="button" data-ai="adot" aria-pressed="false">
+                  <span class="ai-dot" aria-hidden="true">📞</span><span class="ai-label">에이닷올</span><span class="ai-brand">SKT</span><span class="ai-state" aria-hidden="true"></span>
+                </button>
+                <button class="pill format ai-chip c-eeum" type="button" data-ai="eeum" aria-pressed="false">
+                  <span class="ai-dot" aria-hidden="true">🔎</span><span class="ai-label">이음큐브</span><span class="ai-brand">KT·다음</span><span class="ai-state" aria-hidden="true"></span>
+                </button>
+                <button class="pill format ai-chip c-toktok" type="button" data-ai="toktok" aria-pressed="false">
+                  <span class="ai-dot" aria-hidden="true">💬</span><span class="ai-label">톡톡박사</span><span class="ai-brand">Kakao</span><span class="ai-state" aria-hidden="true"></span>
+                </button>
+              </div>
+              <p class="opt-help" id="member-help">초록 점 = 지금 바로 답하는 AI · 흐린 칩 = 쿠키·키 등록 전</p>
             </div>
 
             <!-- 2단계 · 토론 설정 (자동 토론일 때만) -->
@@ -164,7 +193,7 @@
                 </div>
               </div>
               <p class="opt-help" id="meeting-help">💬 토론만 — 토론하고 마지막에 결론만 정리해요.</p>
-              <div class="meeting-members" id="members">5자 토론 (제미나이 · Groq · Z.ai · 메타 뮤즈 · 피클)</div>
+              <div class="meeting-members" id="members">8자 토론 (에이닷올 · 이음큐브 · 제미나이 · Groq · Z.ai · 메타 뮤즈 · 피클)</div>
             </div>
 
             <!-- 2단계 · 🎭 역할 배정 (회의·비교·질문 모두) -->
@@ -224,7 +253,7 @@
             <div class="input-row">
               <div class="input-main">
                 <label class="sr-only" for="input">질문 · 지시</label>
-                <textarea id="input" rows="2" placeholder="피클 AI에게 한 가지만 물어보세요"></textarea>
+                <textarea id="input" rows="2" placeholder="질문을 적고 아래에서 AI를 골라 주세요"></textarea>
                 <div class="attach-row">
                   <button class="attach-btn" id="attach-btn" type="button" aria-label="사진 첨부" title="질문에 사진을 첨부해 함께 보냅니다">
                     <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.7a2 2 0 0 0 1.66-.89l.53-.8A1.5 1.5 0 0 1 10.64 4h2.72a1.5 1.5 0 0 1 1.25.67l.53.8A2 2 0 0 0 16.8 6h1.7A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.4"/></svg>
@@ -301,6 +330,22 @@
         <div class="modal-foot">
           <button class="modal-ghost" id="notion-cancel" type="button">취소</button>
           <button class="modal-primary" id="notion-send" type="button">📝 저장 큐에 등록</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toktok-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="toktok-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <strong id="toktok-title">🔑 톡톡박사 쿠키 등록</strong>
+          <button class="modal-close" id="toktok-close" type="button" aria-label="닫기">×</button>
+        </div>
+        <p class="modal-help">ai4all.kakao.com 로그인 → DevTools → Network → 요청 우클릭 → <strong>Copy as cURL</strong> 을 그대로 붙여넣으세요. 쿠키는 이 화면에 저장되지 않고 relay 서버 메모리에만 들어가요(재배포 후 유지하려면 Render 환경변수 <code>TOKTOK_COOKIE</code>).</p>
+        <textarea id="toktok-cookie" rows="4" placeholder="curl 'https://ai4all.kakao.com/api/v1/users/me' -H 'cookie: webid=...; _kawlt=...'"></textarea>
+        <p id="toktok-status" class="modal-note"></p>
+        <div class="modal-foot">
+          <button class="modal-ghost" id="toktok-cancel" type="button">닫기</button>
+          <button class="modal-primary" id="toktok-send" type="button">쿠키 등록</button>
         </div>
       </div>
     </div>
