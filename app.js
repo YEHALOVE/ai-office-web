@@ -307,6 +307,21 @@
       .trim();
   }
 
+  /** 검색 AI 답변에 섞여 오는 인용 표기([cite-1], [&#99;ite-2] 등)를 화면용으로 걷어낸다. */
+  function stripCiteTags(text) {
+    return String(text || '').replace(/\s*\\?\[(?:&#99;|cite)-\d+\]/gi, '');
+  }
+
+  /** 피드 항목의 답변에서 인용 표기를 걷어낸 사본을 돌려준다(원본 항목은 그대로). */
+  function cleanFeedItem(item) {
+    if (!item || typeof item !== 'object' || typeof item.reply !== 'string') return item;
+    if (!/\\?\[(?:&#99;|cite)-\d+\]/i.test(item.reply)) return item;
+    var copy = {};
+    Object.keys(item).forEach(function (key) { copy[key] = item[key]; });
+    copy.reply = stripCiteTags(item.reply);
+    return copy;
+  }
+
   function oneLine(text, limit) {
     var body = String(text || '').replace(/\s+/g, ' ').trim();
     return body.length > limit ? body.slice(0, limit) + '…' : body;
@@ -972,7 +987,7 @@
     }
     state.syncing = api('/api/muse-chat/feed?limit=200')
       .then(function (data) {
-        state.items = Array.isArray(data.items) ? data.items : [];
+        state.items = (Array.isArray(data.items) ? data.items : []).map(cleanFeedItem);
         // 받은 대화는 브라우저 보관함에도 쌓아 둔다(서버 재배포로 비어도 지난 기록 보존)
         mergeArchive(state.items);
         // 3초 폴링에서 새로 완료된 답변을 찾아 진동·소리·탭 제목으로 알린다
