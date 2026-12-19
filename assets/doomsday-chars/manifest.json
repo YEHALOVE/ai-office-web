@@ -1,0 +1,327 @@
+{
+  "title": "어벤져스: 둠스데이 캐릭터",
+  "count": 40,
+  "base_url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/",
+  "items": [
+    {
+      "index": 1,
+      "file": "01.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/01.jpg",
+      "group": "빌런",
+      "name": "닥터 둠",
+      "role": "라트베리아 독재자, 천재 과학자이자 마법사"
+    },
+    {
+      "index": 2,
+      "file": "02.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/02.jpg",
+      "group": "어벤져스",
+      "name": "스티브 로저스",
+      "role": "초대 캡틴 아메리카"
+    },
+    {
+      "index": 3,
+      "file": "03.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/03.jpg",
+      "group": "어벤져스",
+      "name": "토르",
+      "role": "천둥의 신"
+    },
+    {
+      "index": 4,
+      "file": "04.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/04.jpg",
+      "group": "어벤져스",
+      "name": "캡틴 아메리카(샘 윌슨)",
+      "role": "방패와 날개 슈트"
+    },
+    {
+      "index": 5,
+      "file": "05.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/05.jpg",
+      "group": "어벤져스",
+      "name": "앤트맨",
+      "role": "크기 조절"
+    },
+    {
+      "index": 6,
+      "file": "06.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/06.jpg",
+      "group": "어벤져스",
+      "name": "샹치",
+      "role": "열 개의 링 무술가"
+    },
+    {
+      "index": 7,
+      "file": "07.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/07.jpg",
+      "group": "어벤져스",
+      "name": "로키",
+      "role": "장난의 신, 시간의 신"
+    },
+    {
+      "index": 8,
+      "file": "08.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/08.jpg",
+      "group": "어벤져스",
+      "name": "팰컨",
+      "role": "날개 슈트 비행"
+    },
+    {
+      "index": 9,
+      "file": "09.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/09.jpg",
+      "group": "어벤져스",
+      "name": "헐크(브루스 배너)",
+      "role": "분노하면 헐크로 변신"
+    },
+    {
+      "index": 10,
+      "file": "10.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/10.jpg",
+      "group": "판타스틱 4",
+      "name": "미스터 판타스틱",
+      "role": "몸을 늘리는 천재"
+    },
+    {
+      "index": 11,
+      "file": "11.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/11.jpg",
+      "group": "판타스틱 4",
+      "name": "인비저블 우먼",
+      "role": "투명화·보호막"
+    },
+    {
+      "index": 12,
+      "file": "12.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/12.jpg",
+      "group": "판타스틱 4",
+      "name": "휴먼 토치",
+      "role": "불꽃 비행"
+    },
+    {
+      "index": 13,
+      "file": "13.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/13.jpg",
+      "group": "판타스틱 4",
+      "name": "더 씽",
+      "role": "바위 몸 괴력"
+    },
+    {
+      "index": 14,
+      "file": "14.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/14.jpg",
+      "group": "뉴 어벤져스",
+      "name": "옐레나",
+      "role": "암살자 출신"
+    },
+    {
+      "index": 15,
+      "file": "15.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/15.jpg",
+      "group": "뉴 어벤져스",
+      "name": "버키",
+      "role": "금속 팔"
+    },
+    {
+      "index": 16,
+      "file": "16.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/16.jpg",
+      "group": "뉴 어벤져스",
+      "name": "U.S. 에이전트",
+      "role": "강화 혈청 군인"
+    },
+    {
+      "index": 17,
+      "file": "17.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/17.jpg",
+      "group": "뉴 어벤져스",
+      "name": "레드 가디언",
+      "role": "소련판 캡틴"
+    },
+    {
+      "index": 18,
+      "file": "18.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/18.jpg",
+      "group": "뉴 어벤져스",
+      "name": "고스트",
+      "role": "몸 통과 능력"
+    },
+    {
+      "index": 19,
+      "file": "19.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/19.jpg",
+      "group": "뉴 어벤져스",
+      "name": "센트리",
+      "role": "최강급 힘"
+    },
+    {
+      "index": 20,
+      "file": "20.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/20.jpg",
+      "group": "X맨",
+      "name": "프로페서 X",
+      "role": "텔레파시"
+    },
+    {
+      "index": 21,
+      "file": "21.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/21.jpg",
+      "group": "X맨",
+      "name": "매그니토",
+      "role": "금속·자기장 조종"
+    },
+    {
+      "index": 22,
+      "file": "22.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/22.jpg",
+      "group": "X맨",
+      "name": "사이클롭스",
+      "role": "눈에서 광선"
+    },
+    {
+      "index": 23,
+      "file": "23.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/23.jpg",
+      "group": "X맨",
+      "name": "비스트",
+      "role": "파란 털 천재"
+    },
+    {
+      "index": 24,
+      "file": "24.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/24.jpg",
+      "group": "X맨",
+      "name": "나이트크롤러",
+      "role": "순간이동"
+    },
+    {
+      "index": 25,
+      "file": "25.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/25.jpg",
+      "group": "X맨",
+      "name": "미스틱",
+      "role": "변신 능력"
+    },
+    {
+      "index": 26,
+      "file": "26.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/26.jpg",
+      "group": "X맨",
+      "name": "갬빗",
+      "role": "카드 에너지 충전"
+    },
+    {
+      "index": 27,
+      "file": "27.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/27.jpg",
+      "group": "와칸다·탈로칸",
+      "name": "블랙 팬서(슈리)",
+      "role": "비브라늄 슈트"
+    },
+    {
+      "index": 28,
+      "file": "28.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/28.jpg",
+      "group": "와칸다·탈로칸",
+      "name": "음바쿠",
+      "role": "자바리 족장"
+    },
+    {
+      "index": 29,
+      "file": "29.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/29.jpg",
+      "group": "와칸다·탈로칸",
+      "name": "네이머",
+      "role": "바다 왕국 왕"
+    },
+    {
+      "index": 30,
+      "file": "30.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/30.jpg",
+      "group": "와칸다·탈로칸",
+      "name": "나모라",
+      "role": "탈로칸 전사"
+    },
+    {
+      "index": 31,
+      "file": "31.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/31.jpg",
+      "group": "와칸다·탈로칸",
+      "name": "아투마",
+      "role": "탈로칸 장군"
+    },
+    {
+      "index": 32,
+      "file": "32.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/32.jpg",
+      "group": "깜짝 등장",
+      "name": "울버린",
+      "role": "아다만티움 발톱, 재생 능력"
+    },
+    {
+      "index": 33,
+      "file": "33.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/33.jpg",
+      "group": "깜짝 등장",
+      "name": "데드풀",
+      "role": "불사신 재생, 수다쟁이"
+    },
+    {
+      "index": 34,
+      "file": "34.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/34.jpg",
+      "group": "깜짝 등장",
+      "name": "스파이더맨(토비 맥과이어)",
+      "role": "손목에서 거미줄 발사"
+    },
+    {
+      "index": 35,
+      "file": "35.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/35.jpg",
+      "group": "그 밖에",
+      "name": "페기 카터",
+      "role": "스티브의 연인"
+    },
+    {
+      "index": 36,
+      "file": "36.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/36.jpg",
+      "group": "그 밖에",
+      "name": "캐시 랭",
+      "role": "앤트맨 딸, 크기 조절 슈트"
+    },
+    {
+      "index": 37,
+      "file": "37.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/37.jpg",
+      "group": "그 밖에",
+      "name": "케이트 비숍",
+      "role": "궁수, 호크아이 제자"
+    },
+    {
+      "index": 38,
+      "file": "38.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/38.jpg",
+      "group": "그 밖에",
+      "name": "미즈 마블",
+      "role": "빛 에너지로 거대화"
+    },
+    {
+      "index": 39,
+      "file": "39.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/39.jpg",
+      "group": "그 밖에",
+      "name": "러브",
+      "role": "토르의 양딸"
+    },
+    {
+      "index": 40,
+      "file": "40.jpg",
+      "url": "https://yehalove.github.io/ai-office-web/assets/doomsday-chars/40.jpg",
+      "group": "그 밖에",
+      "name": "모비우스",
+      "role": "TVA 요원"
+    }
+  ]
+}
