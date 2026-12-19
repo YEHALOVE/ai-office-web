@@ -2211,10 +2211,13 @@
     var stateClass = pendingCount ? 'wait'
       : (stoppedCount === items.length ? 'stopped'
         : (skippedCount === items.length ? 'skipped' : 'done'));
+    var partialLabel = [];
+    if (skippedCount) partialLabel.push(skippedCount + '건 건너뜀');
+    if (stoppedCount) partialLabel.push(stoppedCount + '건 중단');
     var stateLabel = pendingCount ? pendingCount + '개 답변 대기'
       : (stoppedCount === items.length ? '중단됨'
         : (skippedCount === items.length ? '건너뜀'
-          : (skippedCount ? '완료 · ' + skippedCount + '건 건너뜀' : '모두 완료')));
+          : (partialLabel.length ? '완료 · ' + partialLabel.join(' · ') : '모두 완료')));
     var stateChip = node('span', 'group-state-summary ' + stateClass, stateLabel);
     topicRow.appendChild(stateChip);
     if (pendingCount) {

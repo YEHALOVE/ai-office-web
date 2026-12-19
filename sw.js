@@ -10,7 +10,7 @@
  */
 const CACHE_PREFIX = 'ai-office-shell-';
 // 2026-12-19: 각자대답·묶음 상단 바 끝내기/즉시 정리 + SVG 비율 상자·Mermaid 순차 렌더·라벨 보정 — 새 캐시
-const CACHE = CACHE_PREFIX + 'v3';
+const CACHE = CACHE_PREFIX + 'v4';
 
 /* 설치 시 미리 받아 둘 앱 껍데기 (모두 이 저장소 안의 상대 경로) */
 const SHELL = [
