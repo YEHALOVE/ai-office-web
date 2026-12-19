@@ -9,7 +9,8 @@
  * 3) 오프라인일 때만 캐시로 응답하고, 그래도 없으면 안내 문구를 돌려준다.
  */
 const CACHE_PREFIX = 'ai-office-shell-';
-const CACHE = CACHE_PREFIX + 'v1';
+// 2026-12-19: 중간 개입·도식(Mermaid)·표/문서/이미지 개선 배포 — 새 캐시로 올린다
+const CACHE = CACHE_PREFIX + 'v2';
 
 /* 설치 시 미리 받아 둘 앱 껍데기 (모두 이 저장소 안의 상대 경로) */
 const SHELL = [

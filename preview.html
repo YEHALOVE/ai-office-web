@@ -16,9 +16,9 @@
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
   <title>AI 비서실 · 디자인 미리보기</title>
   <!-- 다크·라이트 테마: 첫 화면이 깜빡이지 않도록 스타일보다 먼저 실행 -->
-  <script src="theme.js?v=20261219d"></script>
+  <script src="theme.js?v=20261219e"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="styles.css?v=20261219d">
+  <link rel="stylesheet" href="styles.css?v=20261219e">
   <script src="config.js"></script>
 </head>
 <body>
@@ -48,7 +48,7 @@
         <span class="logo-mark small" aria-hidden="true">AI</span>
         <span class="brand-text">
           <span class="brand-name">AI 비서실</span>
-          <span class="brand-tag">피클 · 뮤즈 · AI 7명</span>
+          <span class="brand-tag">피클 · 뮤즈 · AI 8명</span>
         </span>
       </div>
       <div class="who">
@@ -64,8 +64,8 @@
       </div>
     </header>
 
-    <!-- 진행 중인 대화가 있을 때만 보이는 상태 바 (여기서 바로 중단) -->
-    <div class="live-bar hidden" id="live-bar" role="status" aria-live="polite"></div>
+    <!-- 진행 중인 대화가 있을 때만 보이는 진행 컨트롤 바 — 주제·진행률·대기 AI·넘기기/중간 개입/끝내기 -->
+    <div class="live-bar hidden" id="live-bar" role="status" aria-live="polite" aria-label="진행 중인 회의 컨트롤"></div>
 
     <section class="panel">
       <!-- 보기 도구: 보기 방식(전체·일별·주별·월별) · 검색 · 중요만 · 삭제 내역 · 보관함 · 백업 -->
@@ -214,7 +214,7 @@
             <!-- 2단계 · 🎭 역할 배정 (회의·비교·질문 모두) -->
             <div class="compose-block" id="role-block">
               <div class="block-head">
-                <span class="block-num">2</span>
+                <span class="block-num">3</span>
                 <span class="block-title">🎭 역할 배정</span>
                 <span class="block-hint">AI마다 관점을 나눠 줘요</span>
               </div>
@@ -227,10 +227,10 @@
               <p class="opt-help" id="role-help">역할 없이 각자 자유롭게 답해요.</p>
             </div>
 
-            <!-- 3단계 · 답변 형태 -->
+            <!-- 4단계 · 답변 형태 -->
             <div class="compose-block" id="format-block">
               <div class="block-head">
-                <span class="block-num">3</span>
+                <span class="block-num">4</span>
                 <span class="block-title">답변 형태</span>
                 <span class="block-hint">여러 개 고르면 함께 담겨요</span>
               </div>
@@ -239,7 +239,7 @@
                 <button class="pill format" type="button" data-format="table" title="마크다운 표로 비교·정리">📊 표·정리</button>
                 <button class="pill format" type="button" data-format="code" title="실행 가능한 코드 블록 포함">💻 코드</button>
                 <button class="pill format" type="button" data-format="prompt" title="다른 AI에 붙여넣어 쓸 완성형 프롬프트를 코드 블록으로">💬 프롬프트</button>
-                <button class="pill format" type="button" data-format="svg" title="인라인 SVG 도해 포함">📐 도해(SVG)</button>
+                <button class="pill format" type="button" data-format="svg" title="인라인 SVG·Mermaid 플로우차트 도해 포함">📐 도해(SVG·Mermaid)</button>
                 <button class="pill format" type="button" data-format="image" title="AI가 답변에 어울리는 이미지를 함께 만들어 보여줘요">🖼️ 이미지</button>
               </div>
             </div>
@@ -247,9 +247,11 @@
             <!-- 💬 자주 쓰는 질문 칩 — 입력창 위에서 1탭으로 채운다 -->
             <div class="quick-row" id="quick-row">
               <div class="quick-chips" id="quick-chips" role="group" aria-label="자주 쓰는 질문"></div>
-              <button class="quick-edit" id="quick-edit" type="button" aria-pressed="false" title="내 칩 추가·삭제">✏️ 편집</button>
+              <button class="quick-reset hidden" id="quick-reset" type="button" title="기본 칩 3개로 되돌리기" aria-label="기본 칩으로 되돌리기">↺ 기본</button>
+              <button class="quick-edit" id="quick-edit" type="button" aria-pressed="false" title="칩을 수정·삭제·추가합니다">✏️ 편집</button>
             </div>
-            <div class="quick-add hidden" id="quick-add">
+            <div class="quick-add hidden" id="quick-add" role="group" aria-label="자주 쓰는 질문 칩 편집">
+              <div class="quick-add-title" id="quick-add-title">＋ 새 칩</div>
               <input id="quick-label" type="text" maxlength="24" placeholder="칩 이름 (예: 📌 오늘 마감)" aria-label="칩 이름">
               <input id="quick-text" type="text" maxlength="200" placeholder="보낼 질문 내용" aria-label="칩 질문 내용">
               <button class="quick-save" id="quick-save" type="button">저장</button>
@@ -294,9 +296,37 @@
       </div>
     </section>
 
-    <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="첨부 이미지 확대">
+    <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="이미지 확대">
       <button class="lightbox-close" id="lightbox-close" type="button" aria-label="닫기">×</button>
-      <img id="lightbox-img" alt="첨부 이미지 확대">
+      <img id="lightbox-img" alt="이미지 확대">
+      <div class="lightbox-bar">
+        <span class="lightbox-caption" id="lightbox-caption"></span>
+        <button class="lightbox-save" id="lightbox-save" type="button">⬇️ 저장</button>
+      </div>
+    </div>
+
+    <!-- ✋ 중간 개입 — 회의를 끝내지 않고 방향을 바로잡는다 -->
+    <div id="interject-modal" class="modal interject-modal hidden" role="dialog" aria-modal="true" aria-labelledby="interject-title">
+      <div class="modal-card interject-card">
+        <div class="modal-head">
+          <strong id="interject-title">✋ 회의 중간 개입</strong>
+          <button class="modal-close" id="interject-close" type="button" aria-label="닫기">×</button>
+        </div>
+        <p class="modal-help">회의를 끝내지 않고 바로 끼어들어요. 보내면 <strong>다음 답변부터 모든 AI</strong>가 이 지시를 최우선으로 따릅니다.</p>
+        <div class="interject-context" id="interject-context"></div>
+        <div class="interject-chips" id="interject-chips" role="group" aria-label="빠른 개입 지시">
+          <button type="button" data-interject="핵심만 3줄로 정리해줘">핵심만 3줄로</button>
+          <button type="button" data-interject="결론부터 말하고 근거를 붙여줘">결론부터</button>
+          <button type="button" data-interject="표로 비교해서 보여줘">표로 비교</button>
+          <button type="button" data-interject="지금 주제로 돌아와">주제로 돌아와</button>
+        </div>
+        <label class="modal-label" for="interject-input">지시 내용</label>
+        <textarea id="interject-input" rows="3" maxlength="2000" placeholder="예: 가격보다 시간 절약 위주로 다시 정리해줘"></textarea>
+        <div class="modal-foot">
+          <button class="modal-ghost" id="interject-cancel" type="button">취소</button>
+          <button class="modal-primary interject-send" id="interject-send" type="button">✋ 지금 개입하기</button>
+        </div>
+      </div>
     </div>
 
     <!-- 삭제 내역 서랍 — 지운 질문·회의를 되돌리거나 영구히 비운다 -->
@@ -352,10 +382,8 @@
     <div id="toast" class="toast hidden" role="status"></div>
   </main>
 
-
   <!-- 디자인 미리보기용 스텁: 가상 데이터로 화면만 그립니다(로그인·서버 호출 없음).
-       ⏭️ 중단 = 이번 주자만 건너뛰고 다음 주자 / ⏹️ 회의 끝내기 = 회의 종료 흐름을
-       서버 없이 그대로 눌러 볼 수 있게 /api/muse-chat/skip · /stop 을 흉내 냅니다. -->
+       ⏭️ 넘기기 / ✋ 중간 개입 / ⏹️ 끝내기 흐름을 서버 없이 그대로 눌러 볼 수 있습니다. -->
   <script>
   (function () {
     try {
@@ -364,6 +392,8 @@
       }));
       localStorage.removeItem('ai-office-archive-v1');
     } catch (e) {}
+
+    var DEMO_IMG = "data:image/png;base64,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";
 
     var HEALTH = {ok: true, configured: true, agent_keys_configured: true, session_configured: true,
       items: 11, pending: 1, stopped: 0, skipped: 0, trash_entries: 0,
@@ -380,16 +410,17 @@
         {id: 'squad', label: '실전 기획팀', desc: '리서치 · 기획 · 실행 · 검증으로 분업'},
         {id: 'judge', label: '엄격 심사', desc: '모두 심사위원 — 감점 기준으로 냉정하게'}
       ],
-      features: ['follow_up', 'quick_chips', 'role_presets', 'execute_dispatch', 'skip_turn', 'end_meeting'],
+      features: ['follow_up', 'quick_chips', 'role_presets', 'execute_dispatch', 'skip_turn', 'end_meeting', 'interject', 'rich_output', 'mermaid'],
+      qwen_max_tokens: 850, interject: true, rich_output: true,
       image_models: {gemini: 'gemini-3.5-flash-lite', groq: 'qwen/qwen3.8-27b', qwen: 'qwen/qwen3.8-27b', zai: 'glm-4.6v-flash'},
       commit: 'preview', server_time: new Date().toISOString()};
 
     var LABEL = {gemini: '제미나이', groq: 'Groq', qwen: 'Qwen', zai: 'Z.ai', adot: '에이닷올', eeum: '이음큐브',
-      pickle: '피클 AI', 'agent-room': '메타 뮤즈', muse: '메타 뮤즈'};
+      pickle: '피클 AI', 'agent-room': '메타 뮤즈', muse: '메타 뮤즈', user: '나'};
 
-    // ?gone=1 이면 이미 끝난(서버에 없는) 회의를 흉내 낸다 — '중단하지 못했어요' 대신
-    // '이미 끝난 대화예요' 로 안내되는지 확인하는 용도.
+    // ?gone=1 이면 이미 끝난(서버에 없는) 회의를 흉내 낸다 — '이미 끝난 대화예요' 안내 확인용.
     var GONE = /(\?|&)gone=1/.test(location.search);
+    var ijSeq = 1;
 
     function at(offsetSec) {
       return new Date(Date.now() - 120000 + offsetSec * 1000).toISOString();
@@ -401,7 +432,7 @@
         group_id: null, group_kind: null, output_formats: ['text'], parent_id: null,
         context_summary: null, role_preset: 'free', has_image: false, has_reply_image: false,
         stopped: false, stopped_at: null, skipped: false, skipped_at: null, meeting_stopped: false,
-        origin: 'user'
+        interjection: false, origin: 'user'
       };
       for (var k in o) base[k] = o[k];
       base.respondent = LABEL[base.source] || '메타 뮤즈';
@@ -412,19 +443,91 @@
     var TOPIC = '제미나이가 너무 느릴 때 회의를 어떻게 굴릴까?';
     var PART = ['agent-room', 'pickle', 'gemini', 'groq', 'zai', 'qwen', 'adot', 'eeum'];
 
-    // 진행 중인 7자 회의 — 3턴(제미나이)이 답을 기다리는, 사용자가 겪은 그 장면
+    var FLOW_1 = [
+      '| 구간 | 맡길 AI | 이유 |',
+      '|---|---|---|',
+      '| 1턴 | Groq | 즉답으로 판을 연다 |',
+      '| 중간 | Qwen·뮤즈 | 속도와 관점을 섞는다 |',
+      '| 마지막 | 피클 | 결론·채점 정리 |'
+    ].join('\n');
+
+    var FLOW_2 = [
+      '```mermaid',
+      'flowchart TD',
+      '  Q[회의 시작] --> T1[1턴 빠른 AI]',
+      '  T1 --> T2[중간 턴 랜덤]',
+      '  T2 --> C{진행 중?}',
+      '  C -->|예| T2',
+      '  C -->|아니오| P[마지막 피클 정리]',
+      '```'
+    ].join('\n');
+
+    var RICH_REPLY = [
+      '### 이번 주 발행 계획',
+      '',
+      '| 요일 | 채널 | 주제 | 상태 |',
+      '|---|---|---|---|',
+      '| 월 | 티스토리 | AI 비서실 2탄 — 표·도식 회의 | ✅ 발행 |',
+      '| 수 | 네이버 | 무료 응모 정리 | 📝 초안 |',
+      '| 토 | 네이버 | VOOY 초대 후기 | ⏳ 대기 |',
+      '',
+      '### 작성 흐름',
+      '',
+      '```mermaid',
+      'flowchart LR',
+      '  A[주제 선정] --> B[자료 조사]',
+      '  B --> C[초안 작성]',
+      '  C --> D{검토}',
+      '  D -->|통과| E[예약 발행]',
+      '  D -->|수정| C',
+      '```',
+      '',
+      '### 체크리스트',
+      '- [x] 키워드 3개 뽑기',
+      '- [x] 사진 4장 실제 촬영본인지 확인',
+      '- [ ] 해시태그 10개 붙이기',
+      '',
+      '![이번 주 발행 계획 차트](' + DEMO_IMG + ')'
+    ].join('\n');
+
+    // 진행 중인 7자 회의 — 1·2턴 완료, ✋ 중간 개입 1회, 3턴(제미나이)이 답을 기다리는 장면
     var items = [
       item({id: 'mt1', source: 'groq', status: 'done', turn_index: 1, max_turns: 7, meeting_id: 'mm9',
         topic: TOPIC, participants: PART, created_at: at(0), replied_at: at(2),
         message: '[자동 회의 1/7] 주제: ' + TOPIC,
-        reply: '바로 할 수 있는 것부터 갑니다. 느린 모델은 회의 중간에 넣지 말고 1턴·마지막 턴에만 부르면 됩니다.'}),
+        reply: '바로 할 수 있는 것부터 갑니다. 느린 모델은 회의 중간에 넣지 말고 1턴·마지막 턴에만 부르면 됩니다.\n\n' + FLOW_1}),
       item({id: 'mt2', source: 'zai', status: 'done', turn_index: 2, max_turns: 7, meeting_id: 'mm9',
-        topic: TOPIC, participants: PART, created_at: at(3), replied_at: at(5),
+        topic: TOPIC, participants: PART, created_at: at(2.5), replied_at: at(4),
         message: '[자동 회의 2/7] 주제: ' + TOPIC,
-        reply: '반대 의견 하나. 느린 모델을 빼면 토론의 근거가 약해집니다. 기다림을 보여 주는 표시가 낫습니다.'}),
+        reply: '반대 의견 하나. 느린 모델을 빼면 토론의 근거가 약해집니다. 기다림을 보여 주는 표시가 낫습니다.\n\n' + FLOW_2}),
+      item({id: 'ij0', source: 'user', origin: 'user', status: 'done', interjection: true,
+        turn_index: 1, max_turns: 1, turns_left: 0, meeting_id: 'mm9', topic: TOPIC, participants: PART,
+        created_at: at(4.5), replied_at: at(4.5),
+        message: '가격보다 시간 절약 위주로 다시 정리해줘'}),
       item({id: 'mt3', source: 'gemini', status: 'pending', turn_index: 3, max_turns: 7, meeting_id: 'mm9',
-        topic: TOPIC, participants: PART, created_at: at(6),
-        message: '[자동 회의 3/7] 주제: ' + TOPIC})
+        topic: TOPIC, participants: PART, created_at: at(5), origin: 'relay',
+        message: '[✋ 사용자 중간 개입 — 최우선 지침]\n회의 도중 사용자가 직접 개입했습니다. 아래 지시를 이전 지시·주제보다 우선해서 지금 대화의 방향을 즉시 이 지시에 맞추세요.\n최신 개입 지시: 가격보다 시간 절약 위주로 다시 정리해줘\n\n[자동 회의 3/7] 주제: ' + TOPIC}),
+      // 완료된 질문 — 표 · Mermaid 도식 · 체크리스트 · 이미지가 한 답변에
+      item({id: 'i4', source: 'pickle', status: 'done', topic: '이번 주 블로그 글 구성 정리',
+        message: '이번 주 블로그 글 구성을 정리해 줘', created_at: at(-1800), replied_at: at(-1700),
+        output_formats: ['table', 'svg'],
+        reply: RICH_REPLY}),
+      // 이전 비교 묶음 — 표가 있는 두 카드
+      item({id: 'g1a', source: 'gemini', group_id: 'g1', group_kind: 'compare', status: 'done',
+        topic: '가계부 앱 비교', message: '[각자 비교] 주제: 가계부 앱 비교\n\n제미나이, 이 과제를 혼자 수행해 주세요.',
+        reply: '표로 정리했습니다.\n\n| 앱 | 장점 | 단점 |\n|---|---|---|\n| A | 무료 | 광고 |\n| B | 자동분류 | 유료 |',
+        output_formats: ['table'], created_at: at(-9000), replied_at: at(-8995)}),
+      item({id: 'g1b', source: 'groq', group_id: 'g1', group_kind: 'compare', status: 'done',
+        topic: '가계부 앱 비교', message: '[각자 비교] 주제: 가계부 앱 비교\n\nGroq, 이 과제를 혼자 수행해 주세요.',
+        reply: '가볍게 쓰려면 A, 자동분류가 중요하면 B를 추천합니다.', created_at: at(-8999), replied_at: at(-8994)}),
+      item({id: 'g1c', source: 'pickle', group_id: 'g1', group_kind: 'compare', status: 'done',
+        topic: '가계부 앱 비교', message: '[각자 비교] 주제: 가계부 앱 비교\n\n피클 AI, 이 과제를 혼자 수행해 주세요.',
+        reply: '세 안을 비교하면 기록 습관이 약한 분에게는 B가 낫습니다.\n\n🏆 1등 안: 제미나이 — 8점',
+        created_at: at(-8998), replied_at: at(-8960)}),
+      item({id: 'i2', source: 'pickle', status: 'done', topic: '이번 주 티스토리 글 주제',
+        message: '이번 주 티스토리 글 주제 정해 줘',
+        reply: 'IT/테크 3개와 돈 되는 정보 2개로 정리했습니다.',
+        created_at: at(-15000), replied_at: at(-14900)})
     ];
 
     function nextSource(turn) {
@@ -471,6 +574,28 @@
         next: follow, meeting_finished: !follow};
     }
 
+    function interjectMock(body) {
+      if (!body || !body.meeting_id) return {status: 422, body: {detail: 'meeting_id is required'}};
+      var picked = scopeItems(body);
+      if (!picked.length) return {status: 404, body: {detail: 'unknown meeting id'}};
+      var pending = picked.filter(function (it) { return it.status === 'pending'; });
+      if (!pending.length) return {status: 409, body: {detail: 'meeting is not active'}};
+      var msg = String(body.message || '').trim();
+      if (!msg) return {status: 422, body: {detail: 'message must not be blank'}};
+      var stamp = new Date().toISOString();
+      var block = '[✋ 사용자 중간 개입 — 최우선 지침]\n회의 도중 사용자가 직접 개입했습니다. 아래 지시를 이전 지시·주제보다 우선해서 지금 대화의 방향을 즉시 이 지시에 맞추세요.\n최신 개입 지시: ' + msg;
+      var bubble = item({
+        id: 'ij' + (ijSeq++), source: 'user', origin: 'user', status: 'done', interjection: true,
+        meeting_id: body.meeting_id, topic: picked[0].topic, participants: picked[0].participants,
+        message: msg, max_turns: 1, turn_index: 1, turns_left: 0,
+        created_at: new Date(Date.now() + 50 + ijSeq * 10).toISOString(), replied_at: stamp
+      });
+      items.push(bubble);
+      pending.forEach(function (it) { it.message = block + '\n\n' + it.message; });
+      return {status: 200, body: {ok: true, meeting_id: body.meeting_id, interjection: bubble,
+        injected_pending: pending.map(function (it) { return it.id; }), count: 1, interjection_count: 1}};
+    }
+
     function stopMock(body) {
       var picked = scopeItems(body);
       var stopped = [];
@@ -486,39 +611,42 @@
       return {ok: true, count: stopped.length, stopped: stopped, already_answered: []};
     }
 
+    function respond(body, status) {
+      return Promise.resolve({
+        ok: !status || status < 400,
+        status: status || 200,
+        json: function () { return Promise.resolve(body); }
+      });
+    }
+
     window.fetch = function (url, init) {
       var u = String(url || '');
-      var method = String((init && init.method) || 'GET').toUpperCase();
-      var body = {ok: true, items: []};
       var payload = null;
       try { payload = init && init.body ? JSON.parse(init.body) : null; } catch (e) { payload = null; }
 
-      if (GONE && (u.indexOf('/api/muse-chat/skip') > -1 || u.indexOf('/api/muse-chat/stop') > -1)) {
-        // 서버에 없는 회의(재배포 뒤)에 중단을 보낸 경우 — 404 nothing to stop
-        return Promise.resolve({
-          ok: false, status: 404, json: function () { return Promise.resolve({detail: 'nothing to stop'}); }
-        });
+      if (GONE && (u.indexOf('/api/muse-chat/skip') > -1 || u.indexOf('/api/muse-chat/stop') > -1 || u.indexOf('/api/muse-chat/interject') > -1)) {
+        return respond({detail: 'nothing to stop'}, 404);
       }
-      if (u.indexOf('/api/health') > -1) body = HEALTH;
-      else if (u.indexOf('/api/muse-chat/feed') > -1) {
-        body = {ok: true, count: items.length, items: items.slice()};
-      } else if (u.indexOf('/api/muse-chat/skip') > -1) body = skipMock(payload);
-      else if (u.indexOf('/api/muse-chat/stop') > -1) body = stopMock(payload);
-      else if (u.indexOf('/api/muse-chat/trash') > -1) body = {ok: true, items: []};
-      else if (u.indexOf('/api/auth/me') > -1) body = {kind: 'session', email: 'preview@local', agent: null};
-      return Promise.resolve({
-        ok: true, status: 200,
-        json: function () { return Promise.resolve(body); }
-      });
+      if (u.indexOf('/api/health') > -1) return respond(HEALTH);
+      if (u.indexOf('/api/muse-chat/feed') > -1) return respond({ok: true, count: items.length, items: items.slice()});
+      if (u.indexOf('/api/muse-chat/skip') > -1) return respond(skipMock(payload));
+      if (u.indexOf('/api/muse-chat/stop') > -1) return respond(stopMock(payload));
+      if (u.indexOf('/api/muse-chat/interject') > -1) {
+        var out = interjectMock(payload);
+        return respond(out.body, out.status);
+      }
+      if (u.indexOf('/api/muse-chat/trash') > -1) return respond({ok: true, items: []});
+      if (u.indexOf('/api/auth/me') > -1) return respond({kind: 'session', email: 'preview@local', agent: null});
+      return respond({ok: true, items: []});
     };
 
     document.addEventListener('DOMContentLoaded', function () {
       var tag = document.querySelector('.brand-tag');
-      if (tag) tag.textContent = '🔍 디자인 미리보기 · ⏭️ 중단 / ⏹️ 회의 끝내기 눌러 보세요';
+      if (tag) tag.textContent = '🔍 미리보기 · ⏭️ 넘기기 · ✋ 중간 개입 · ⏹️ 끝내기';
     });
   })();
   </script>
 
-  <script src="app.js?v=20261219d"></script>
+  <script src="app.js?v=20261219e"></script>
 </body>
 </html>

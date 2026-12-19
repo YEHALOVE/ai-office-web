@@ -2004,3 +2004,435 @@ html, body { overscroll-behavior: none; }
   .compose-card .input-row { margin-top: 6px; padding: 6px 0 2px; }
   .compose-card { max-height: 74dvh; }
 }
+
+/* =========================================================================
+   ✨ 2026-12-19 UI/UX 전면 개선 — 중간 개입 · 도식(Mermaid) · 표/문서/이미지
+   - 진행 컨트롤 바: 주제 · 턴 진행률 · 대기 AI · [넘기기][중간 개입][끝내기]
+   - 표: 가로 스크롤 + 줄무늬 + 스크롤 힌트 / Mermaid 도식 카드 / 이미지 확대·저장
+   - ✋ 중간 개입 모달 · 🔍 도식 크게 보기 모달 · 라이트박스 저장 버튼
+   ========================================================================= */
+
+/* ---------------------------------------------------- 진행 컨트롤 바 (재설계) */
+.live-bar {
+  background: rgba(255, 255, 255, .96);
+  padding: 7px 12px 8px;
+  gap: 7px;
+  border-bottom: 1px solid #c3d3e1;
+  box-shadow: 0 2px 8px rgba(16, 38, 58, .07);
+  backdrop-filter: blur(6px);
+}
+.live-row.live-meeting,
+.live-row.live-simple {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 6px 8px 7px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #f6fafd 0%, #eef5fb 100%);
+  border: 1px solid #dce8f2;
+}
+.live-row.live-meeting + .live-row,
+.live-row.live-simple + .live-row {
+  margin-top: 1px;
+}
+.live-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.live-title-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.live-badge {
+  flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: -.01em;
+  color: #1c4f7c; background: #dcecfb; border: 1px solid #bcd8f0;
+  border-radius: 999px; padding: 1px 8px; white-space: nowrap;
+}
+.live-topic {
+  min-width: 0; flex: 1 1 auto; font-size: 12.5px; font-weight: 800; color: #1c3550;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.live-status-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.live-status-line .live-dot { width: 8px; height: 8px; box-shadow: 0 0 0 3px rgba(243, 115, 33, .16); }
+.live-status-line .live-text {
+  flex: 1 1 auto; min-width: 0; font-size: 12px; font-weight: 600; color: #38526a;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.live-who { font-weight: 800; color: #162f49; }
+.live-turn {
+  flex: none; font-size: 11px; font-weight: 800; color: #fff;
+  background: #223e5c; border-radius: 999px; padding: 1px 8px; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.live-progress {
+  height: 4px; border-radius: 999px; background: #d8e5f0; overflow: hidden;
+}
+.live-progress-fill {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #f39a4d 0%, #f37321 100%);
+  transition: width .35s ease;
+}
+.live-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.live-actions .stop-btn { flex: 1 1 auto; text-align: center; padding: 5px 8px; font-size: 11.5px; }
+.live-more { font-size: 11px; color: #5b738a; padding: 1px 4px 0; }
+
+/* 넘기기 · 중간 개입 · 끝내기 — 색으로 역할을 구분한다 */
+.stop-btn.skip {
+  background: #fff4cc; border-color: #f2cf5b; color: #7a5600;
+}
+.stop-btn.skip:hover { background: #ffe89a; }
+.live-bar .stop-btn.skip { background: #fff4cc; border-color: #f2cf5b; color: #7a5600; }
+.stop-btn.interject {
+  background: #e0f2fe; border-color: #7dd3fc; color: #075985;
+}
+.stop-btn.interject:hover { background: #bae6fd; }
+.live-bar .stop-btn.interject { background: #e0f2fe; border-color: #7dd3fc; color: #075985; }
+.stop-btn.end { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
+.live-bar .stop-btn.end { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
+.stop-btn:active { transform: translateY(1px); }
+
+@media (min-width: 720px) {
+  .live-row.live-meeting { flex-direction: row; align-items: center; gap: 10px; padding: 7px 10px 8px 12px; }
+  .live-row.live-meeting .live-main { flex: 1 1 auto; }
+  .live-row.live-meeting .live-actions { flex: none; flex-wrap: nowrap; }
+  .live-row.live-meeting .live-actions .stop-btn { flex: none; padding: 5px 11px; }
+}
+
+/* ---------------------------------------------------- 말풍선 · 액션 버튼 다듬기 */
+.speaker-row { gap: 4px; }
+.speaker-row .copy-btn { padding: 1px 7px; line-height: 1.55; }
+.speaker-row .copy-btn + .copy-btn { margin-left: 0; }
+.speaker-row .doc-btn { color: #1f5d3a; border-color: rgba(46, 158, 91, .35); background: rgba(46, 158, 91, .12); }
+.speaker-row .doc-btn:hover { background: rgba(46, 158, 91, .22); }
+.group-name-row .copy-btn.doc-btn { color: #1f5d3a; }
+
+/* ✋ 중간 개입 — 노란 사용자 말풍선에 주황 테두리와 배지를 달아 눈에 띄게 */
+.row.me.interjection .bubble {
+  box-shadow: 0 0 0 2px rgba(243, 115, 33, .55), 0 2px 6px rgba(16, 38, 58, .12);
+  font-weight: 700;
+}
+.row.me.interjection .meta-badge {
+  background: #fff1df; color: #a34a00; border: 1px solid #f6c58f;
+}
+.row.me.interjection .meta-state { color: #a34a00; font-weight: 800; }
+
+/* ---------------------------------------------------- 표: 가로 스크롤 + 줄무늬 */
+.table-scroll {
+  border: 1px solid #d5e2ee;
+  border-radius: 10px;
+  background: var(--white);
+  box-shadow: 0 1px 2px rgba(16, 38, 58, .05);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  position: relative;
+}
+.table-scroll.scrollable {
+  background-image: linear-gradient(to left, rgba(11, 31, 58, .12), rgba(11, 31, 58, 0) 16px);
+  background-repeat: no-repeat;
+  background-position: right center;
+  background-size: 16px 100%;
+  background-attachment: local;
+}
+.rich-table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 12.5px; background: transparent; }
+.rich-table th, .rich-table td { border: 0; border-right: 1px solid #e3ebf3; border-bottom: 1px solid #e3ebf3; padding: 7px 10px; text-align: left; vertical-align: top; }
+.rich-table th:last-child, .rich-table td:last-child { border-right: 0; }
+.rich-table tbody tr:last-child td { border-bottom: 0; }
+.rich-table th {
+  background: linear-gradient(180deg, #16304c 0%, #0b1f3a 100%);
+  color: #fff; font-weight: 800; white-space: nowrap; font-size: 12px; letter-spacing: -.01em;
+}
+.rich-table tbody tr.even td { background: rgba(11, 31, 58, .035); }
+.rich-table tbody tr:hover td { background: rgba(243, 115, 33, .07); }
+
+/* 문서형 요소 — 링크 · 인용 · 구분선 · 체크리스트 */
+.rich-link { color: #1d5fa8; text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
+.rich-hr { border: 0; border-top: 1px dashed #b9cbdc; margin: 9px 0; }
+.rich-quote {
+  margin: 6px 0; padding: 5px 10px; white-space: pre-wrap;
+  border-left: 3px solid #8fb2d1; background: rgba(11, 31, 58, .04);
+  border-radius: 0 8px 8px 0; color: #33495e; font-size: 13.5px;
+}
+.rich-list li.check { list-style: none; margin-left: -18px; display: flex; gap: 5px; align-items: flex-start; }
+.rich-list li.check .check-box { flex: none; font-size: 12px; line-height: 1.5; }
+.rich-list li.check.done { color: #5c7389; text-decoration: line-through; text-decoration-color: rgba(92, 115, 137, .5); }
+
+/* ---------------------------------------------------- 이미지(마크다운) + 확대/저장 */
+.md-figure { position: relative; margin: 8px 0; max-width: 100%; }
+.md-image {
+  display: block; max-width: 100%; width: auto; max-height: 340px;
+  border-radius: 10px; border: 1px solid #d5e2ee; cursor: zoom-in;
+  background: #eef3f8; box-shadow: 0 2px 6px rgba(16, 38, 58, .08);
+}
+.md-save {
+  position: absolute; right: 8px; bottom: 8px;
+  border: 1px solid rgba(255, 255, 255, .65); border-radius: 999px;
+  background: rgba(11, 31, 58, .72); color: #fff; padding: 3px 10px;
+  font-size: 11px; font-weight: 700; backdrop-filter: blur(4px);
+}
+.md-save:hover { background: rgba(11, 31, 58, .9); }
+.md-caption { margin-top: 4px; font-size: 11px; color: var(--muted); text-align: center; }
+
+.lightbox { background: rgba(4, 12, 22, .82); backdrop-filter: blur(4px); padding: 16px; }
+.lightbox img { max-height: calc(100dvh - 120px); box-shadow: 0 14px 44px rgba(0, 0, 0, .5); }
+.lightbox-bar {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(4, 12, 22, 0), rgba(4, 12, 22, .75));
+  color: #eaf2fb; font-size: 12.5px; font-weight: 600;
+}
+.lightbox-caption { max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .9; }
+.lightbox-save {
+  border: 1px solid rgba(255, 255, 255, .45); border-radius: 999px;
+  background: rgba(255, 255, 255, .16); color: #fff; padding: 6px 14px;
+  font-size: 12.5px; font-weight: 800;
+}
+.lightbox-save:hover { background: rgba(255, 255, 255, .28); }
+
+/* ---------------------------------------------------- 🧭 Mermaid 도식 카드 */
+.mermaid-card { background: #0b1f3a; }
+.code-tools { display: flex; align-items: center; gap: 5px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+.code-tools .copy-btn { padding: 2px 8px; font-size: 10.5px; }
+.mermaid-card .code-lang { color: #9ad6ff; }
+.mermaid-body {
+  background: #ffffff; padding: 10px 8px; min-height: 72px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+}
+.mermaid-body svg { max-width: 100%; height: auto; display: block; }
+.mermaid-loading { font-size: 12px; color: #64748b; padding: 14px 6px; }
+.mermaid-fallback { display: none; margin: 0; width: 100%; padding: 9px 11px; overflow-x: auto; text-align: left; }
+.mermaid-fallback code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.55; white-space: pre; color: #dbe7f2; }
+.mermaid-body.failed { background: #0b131b; }
+.mermaid-body.failed .mermaid-loading { display: none; }
+.mermaid-body.failed .mermaid-fallback { display: block; }
+.mermaid-body.failed::before {
+  content: '도식을 그리지 못해 원본 코드로 보여요'; width: 100%; text-align: left;
+  font-size: 11px; font-weight: 700; color: #ffc79a; padding: 0 11px;
+}
+
+/* ---------------------------------------------------- 🔍 도식 크게 보기 모달 */
+.modal.diagram-modal { padding: 12px; }
+.diagram-card {
+  width: min(96vw, 1080px); max-height: 92dvh;
+  background: var(--white); border-radius: 16px; padding: 12px 12px 10px;
+  display: flex; flex-direction: column; gap: 8px;
+  box-shadow: 0 24px 60px rgba(4, 14, 30, .5);
+}
+.diagram-card .modal-head { margin-bottom: 0; }
+.diagram-card .modal-head strong { color: var(--navy); font-size: 15px; }
+.diagram-stage {
+  flex: 1 1 auto; min-height: 160px; overflow: auto; -webkit-overflow-scrolling: touch;
+  background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px;
+  display: flex; align-items: center; justify-content: center;
+}
+.diagram-stage svg { min-width: 560px; width: 100%; height: auto; max-width: none; display: block; }
+.diagram-card .modal-foot { margin-top: 0; }
+
+/* ---------------------------------------------------- ✋ 중간 개입 모달 */
+.interject-card { border-top: 4px solid #38a3e8; }
+.interject-context {
+  display: flex; flex-direction: column; gap: 2px;
+  background: #eef7fe; border: 1px solid #cbe5f8; border-radius: 10px;
+  padding: 8px 10px; margin: 0 0 8px;
+}
+.interject-context:empty { display: none; }
+.ic-topic { font-size: 12.5px; font-weight: 800; color: #173b5c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ic-meta { font-size: 11.5px; color: #41627e; font-weight: 600; }
+.interject-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; }
+.interject-chips button {
+  border: 1px solid #cfe3f3; background: #f5fafe; color: #2a5578;
+  border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 700;
+}
+.interject-chips button:hover { border-color: #7cc0eb; background: #e7f4fe; color: #0b4a73; }
+.interject-card textarea { width: 100%; resize: vertical; min-height: 76px; }
+.modal-primary.interject-send { background: #1f8fd6; }
+.modal-primary.interject-send:hover { background: #1878b8; }
+
+/* ---------------------------------------------------- 다크 모드 보정 */
+html[data-theme="dark"] .live-bar { background: rgba(17, 26, 36, .97); border-bottom-color: #2c3b4b; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); }
+html[data-theme="dark"] .live-row.live-meeting,
+html[data-theme="dark"] .live-row.live-simple { background: linear-gradient(180deg, #1b2a38 0%, #16232f 100%); border-color: #2c4054; }
+html[data-theme="dark"] .live-badge { color: #9ed0ff; background: #173450; border-color: #2b5378; }
+html[data-theme="dark"] .live-topic { color: #eaf2fb; }
+html[data-theme="dark"] .live-status-line .live-text { color: #c3d4e4; }
+html[data-theme="dark"] .live-who { color: #ffffff; }
+html[data-theme="dark"] .live-turn { background: #2f6fbf; color: #fff; }
+html[data-theme="dark"] .live-progress { background: #263a4c; }
+html[data-theme="dark"] .live-more { color: #9fb2c5; }
+html[data-theme="dark"] .stop-btn.skip,
+html[data-theme="dark"] .live-bar .stop-btn.skip { background: #3a2f14; border-color: #7d6320; color: #ffdf8a; }
+html[data-theme="dark"] .stop-btn.interject,
+html[data-theme="dark"] .live-bar .stop-btn.interject { background: #123243; border-color: #2f6f8f; color: #93dcff; }
+html[data-theme="dark"] .stop-btn.interject:hover { background: #184158; }
+html[data-theme="dark"] .stop-btn.end,
+html[data-theme="dark"] .live-bar .stop-btn.end { background: #3d2022; border-color: #7f3838; color: #ffb3b3; }
+
+html[data-theme="dark"] .row.me.interjection .meta-badge { background: #3b2a16; color: #ffc79a; border-color: #6b4a25; }
+html[data-theme="dark"] .row.me.interjection .meta-state { color: #ffc79a; }
+
+html[data-theme="dark"] .speaker-row .doc-btn { color: #86efac; border-color: rgba(134, 239, 172, .35); background: rgba(46, 158, 91, .18); }
+html[data-theme="dark"] .group-name-row .copy-btn.doc-btn { color: #86efac; }
+
+html[data-theme="dark"] .table-scroll { border-color: #364a5d; background: #1b2835; }
+html[data-theme="dark"] .table-scroll.scrollable { background-image: linear-gradient(to left, rgba(255, 255, 255, .14), rgba(255, 255, 255, 0) 16px); }
+html[data-theme="dark"] .rich-table th { background: linear-gradient(180deg, #26394d 0%, #1d2c3b 100%); color: #eef4fb; }
+html[data-theme="dark"] .rich-table td { border-color: #33485b; }
+html[data-theme="dark"] .rich-table tbody tr.even td { background: rgba(255, 255, 255, .035); }
+html[data-theme="dark"] .rich-table tbody tr:hover td { background: rgba(255, 143, 77, .1); }
+html[data-theme="dark"] .rich-link { color: #7cc0ff; }
+html[data-theme="dark"] .rich-quote { background: rgba(255, 255, 255, .05); border-left-color: #5b8fb9; color: #c9d9e8; }
+html[data-theme="dark"] .rich-hr { border-top-color: #3a4e61; }
+html[data-theme="dark"] .rich-list li.check.done { color: #8fa4b8; }
+html[data-theme="dark"] .md-image { border-color: #364a5d; background: #1b2835; }
+html[data-theme="dark"] .md-save { background: rgba(254, 229, 0, .92); color: #191919; border-color: rgba(0, 0, 0, .15); }
+
+html[data-theme="dark"] .mermaid-card { background: #0b131b; }
+html[data-theme="dark"] .mermaid-body { background: #0f1a24; }
+html[data-theme="dark"] .mermaid-loading { color: #93a6b8; }
+html[data-theme="dark"] .diagram-card { background: #16222e; }
+html[data-theme="dark"] .diagram-card .modal-head strong { color: #eef4fb; }
+html[data-theme="dark"] .diagram-stage { background: #0f1a24; border-color: #364a5d; }
+
+html[data-theme="dark"] .interject-card { border-top-color: #38a3e8; }
+html[data-theme="dark"] .interject-context { background: #14283a; border-color: #25506f; }
+html[data-theme="dark"] .ic-topic { color: #dff0ff; }
+html[data-theme="dark"] .ic-meta { color: #a7c3da; }
+html[data-theme="dark"] .interject-chips button { background: #1a2c3d; border-color: #2d4c66; color: #a9d6f5; }
+html[data-theme="dark"] .interject-chips button:hover { background: #23405a; color: #fff; }
+html[data-theme="dark"] .modal-primary.interject-send { background: #1f8fd6; }
+html[data-theme="dark"] .modal-primary.interject-send:hover { background: #2a9fe8; }
+
+/* ---------------------------------------------------- 모바일(≤640px) 미세 조정 */
+@media (max-width: 640px) {
+  .live-bar { padding: 5px 9px 6px; gap: 5px; }
+  .live-row.live-meeting, .live-row.live-simple { padding: 5px 7px 6px; gap: 4px; border-radius: 11px; }
+  .live-badge { font-size: 10px; padding: 1px 6px; }
+  .live-topic { font-size: 12px; }
+  .live-status-line .live-text { font-size: 11.5px; }
+  .live-turn { font-size: 10.5px; padding: 1px 6px; }
+  .live-actions .stop-btn { padding: 4px 6px; font-size: 11px; }
+  .mermaid-body { padding: 8px 5px; }
+  .md-image { max-height: 280px; }
+  .diagram-stage svg { min-width: 460px; }
+  .interject-card { padding: 14px 13px 12px; }
+}
+
+/* =========================================================================
+   ✏️ 2026-12-19 추가 요청 — 자주 쓰는 질문 칩 완전 편집 + 질문 시트 스크롤·가림 수정
+   ========================================================================= */
+
+/* 칩 편집 모드 — 모든 칩(기본 포함)에 ✏️ 수정 · ✕ 삭제가 또렷하게 보인다 */
+.quick-chips { padding: 2px 1px 1px; }
+.quick-chip.editing {
+  border-radius: 999px; background: #eef5fb; border: 1px dashed #a9c3da;
+  padding: 1px 2px 1px 0; gap: 1px;
+}
+.quick-chip.editing .quick-chip-btn { border-color: transparent; background: transparent; padding: 3px 6px 3px 9px; }
+.quick-chip.editing .quick-chip-btn:hover { background: #fff; }
+.quick-chip-edit, .quick-chip-del {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; border: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11.5px; line-height: 1; padding: 0;
+}
+.quick-chip-edit { background: #dbeafe; color: #1d4ed8; }
+.quick-chip-edit:hover { background: #bfdbfe; }
+.quick-chip-del { background: #fee2e2; color: #b91c1c; margin-left: 0; width: 24px; height: 24px; }
+.quick-chip-del:hover { background: #fecaca; }
+.quick-reset {
+  flex: none; border: 1px solid #dfe8f1; background: #fff; color: #5f768c;
+  border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+.quick-reset:hover { border-color: var(--orange); color: var(--orange-dark); }
+.quick-empty { font-size: 11.5px; color: var(--muted); padding: 2px; white-space: nowrap; }
+
+/* 편집/추가 폼 — 제목 줄 + 두 입력 + 저장/취소가 한눈에 */
+.quick-add { gap: 6px; padding: 8px 9px; margin: 0 0 6px; }
+.quick-add-title { flex: 1 1 100%; font-size: 11.5px; font-weight: 800; color: var(--navy); line-height: 1.4; }
+.quick-add input { flex: 1 1 130px; padding: 7px 9px; font-size: 13px; min-height: 34px; }
+.quick-save, .quick-cancel { padding: 6px 13px; font-size: 12px; min-height: 34px; }
+
+/* 질문 시트 — 스크롤·가림 수정: 하단 고정 입력줄에 어떤 옵션도 가리지 않게 */
+.compose-card {
+  scroll-padding-top: 10px;
+  scroll-padding-bottom: 96px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 145, 170, .45) transparent;
+}
+.compose-card::-webkit-scrollbar { width: 5px; }
+.compose-card::-webkit-scrollbar-thumb { background: rgba(120, 145, 170, .45); border-radius: 999px; }
+.compose-card::-webkit-scrollbar-track { background: transparent; }
+.compose-inner { padding-bottom: 14px; }
+.quick-row, .quick-add, .followup-box { scroll-margin-bottom: 96px; }
+/* 하단 고정 입력 줄: 내용이 뒤로 비쳐 보이지 않게 온전한 배경 + 구분선 */
+.compose-card .input-row {
+  background: var(--white);
+  border-top: 1px solid #e2ebf3;
+  box-shadow: 0 -8px 16px rgba(255, 255, 255, .96);
+  padding-top: 10px;
+  padding-bottom: 4px;
+  margin-left: -13px;
+  margin-right: -13px;
+  padding-left: 13px;
+  padding-right: 13px;
+}
+@media (max-width: 640px) {
+  .compose-card { max-height: min(82dvh, 700px); }
+  .compose-inner { padding: 8px 11px 14px; }
+  .compose-card .input-row { margin-left: -11px; margin-right: -11px; padding-left: 11px; padding-right: 11px; }
+  .quick-chip-edit, .quick-chip-del { width: 26px; height: 26px; font-size: 12px; }
+  .quick-add input { flex: 1 1 100%; }
+  .quick-add .quick-save, .quick-add .quick-cancel { flex: 1 1 auto; }
+  .compose-block { scroll-margin-top: 10px; }
+}
+@media (min-width: 1024px) {
+  /* 데스크톱 2단 그리드에서는 input-row 가 전체 폭이라 음수 여백을 쓰지 않는다 */
+  .compose-card .input-row { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+}
+html[data-theme="dark"] .quick-chip.editing { background: #1b2c3d; border-color: #3d6586; }
+html[data-theme="dark"] .quick-chip.editing .quick-chip-btn:hover { background: #22364a; }
+html[data-theme="dark"] .quick-chip-edit { background: #1e3a5f; color: #9ed0ff; }
+html[data-theme="dark"] .quick-chip-del { background: #3d2022; color: #ffb3b3; }
+html[data-theme="dark"] .quick-reset { background: #1e2c3a; border-color: #3a4d5f; color: #c3d2e0; }
+html[data-theme="dark"] .quick-add-title { color: #eaf2fb; }
+html[data-theme="dark"] .quick-empty { color: #a9bacb; }
+html[data-theme="dark"] .compose-card .input-row {
+  background: #131d28; border-top-color: #2b3a49; box-shadow: 0 -8px 16px rgba(19, 29, 40, .96);
+}
+
+/* ---- 편집 모드 레이아웃: 안내·복원·완료 줄 + 칩 줄(전체 폭) ---- */
+.quick-row.editing { flex-wrap: wrap; row-gap: 5px; }
+.quick-row.editing::before {
+  content: '✏️ 칩 편집 — 칩을 눌러 수정, ✕로 삭제';
+  order: 1; flex: 1 1 auto; min-width: 0;
+  font-size: 11px; font-weight: 800; color: var(--navy);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.quick-row.editing .quick-reset { order: 1; }
+.quick-row.editing .quick-edit { order: 1; }
+.quick-row.editing .quick-chips { order: 2; flex: 1 1 100%; width: 100%; }
+html[data-theme="dark"] .quick-row.editing::before { color: #eaf2fb; }
+
+/* ---- Mermaid 카드 머리: 좁은 화면에서도 '🧭 도식 · Mermaid' 이름이 보이게 ---- */
+.mermaid-card .code-head { flex-wrap: wrap; row-gap: 5px; }
+.mermaid-card .code-lang { flex: 1 1 100%; font-weight: 800; }
+.mermaid-card .code-tools { flex: 1 1 auto; justify-content: flex-start; }
+.mermaid-body { cursor: zoom-in; }
+.mermaid-body.failed { cursor: default; }
+
+/* ---- 도식 크게 보기: 자연 크기로 크게, 넘치면 옆으로 밀어 보기 ---- */
+.diagram-hint { font-size: 11px; color: var(--muted); margin-left: auto; margin-right: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.diagram-stage { justify-content: flex-start; align-items: center; }
+.diagram-stage svg { min-width: 0; width: auto; max-width: none; height: auto; display: block; }
+.diagram-card .modal-head { flex-wrap: wrap; row-gap: 2px; }
+html[data-theme="dark"] .diagram-hint { color: #9fb2c5; }
+
+/* ---- 비교 카드 이름줄: 이름이 글자 중간에서 줄바꿈되지 않게 ---- */
+.group-name-row { flex-wrap: wrap; row-gap: 3px; justify-content: flex-start; }
+.group-name { white-space: nowrap; margin-right: auto; }
+@media (max-width: 640px) {
+  .diagram-hint { display: none; }
+}
+.diagram-stage svg { flex: none; }
+
+/* 편집 모드에서는 칩을 줄바꿈해 전부 보이게(가로 스크롤 없이 ✏️·✕ 가 다 보인다) */
+.quick-row.editing .quick-chips { flex-wrap: wrap; overflow-x: visible; row-gap: 5px; }
+/* 모바일에서도 도식 크게 보기 안내를 보여 준다 */
+.diagram-hint { display: inline; font-size: 10.5px; }
+/* 세로로 긴 도식은 말풍선에서 높이를 제한(눌러서 크게 보기) */
+.mermaid-body svg { max-height: 420px; }
