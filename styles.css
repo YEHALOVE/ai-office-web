@@ -1078,17 +1078,22 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 :root {
   --c-adot: #e02b20;      /* SKT */
   --c-eeum: #1f6feb;      /* KT·다음 */
+  --c-qwen: #a21caf;      /* Qwen (Alibaba) — Groq 보라(#7c3aed)와 구분되는 자주색 */
 }
 
 /* ---- 새 멤버의 말풍선 색 ---- */
 .row.adot .avatar { background: var(--c-adot); }
 .row.eeum .avatar { background: var(--c-eeum); }
+.row.qwen .avatar { background: var(--c-qwen); }
 .row.adot .speaker { color: #a4241c; }
 .row.eeum .speaker { color: #1a56b0; }
+.row.qwen .speaker { color: #86198f; }
 .group-card.adot { border-left-color: var(--c-adot); }
 .group-card.eeum { border-left-color: var(--c-eeum); }
+.group-card.qwen { border-left-color: var(--c-qwen); }
 .group-card.adot .group-name { color: var(--c-adot); }
 .group-card.eeum .group-name { color: var(--c-eeum); }
+.group-card.qwen .group-name { color: var(--c-qwen); }
 
 /* ---- 빠른 선택 줄 ---- */
 .member-quick {
@@ -1183,6 +1188,7 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 .ai-pick .c-gemini { --chip: var(--c-gemini); }
 .ai-pick .c-groq { --chip: var(--c-groq); }
 .ai-pick .c-zai { --chip: var(--c-zai); }
+.ai-pick .c-qwen { --chip: var(--c-qwen); }
 .ai-pick .c-adot { --chip: var(--c-adot); }
 .ai-pick .c-eeum { --chip: var(--c-eeum); }
 
@@ -1219,6 +1225,7 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 .target-strip .t-chip.c-gemini { border-color: #c3d8ee; color: #215b93; }
 .target-strip .t-chip.c-groq { border-color: #d8c8f7; color: #6228c4; }
 .target-strip .t-chip.c-zai { border-color: #bcdbe4; color: #0a5d74; }
+.target-strip .t-chip.c-qwen { border-color: #e9bfe9; color: #86198f; }
 .target-strip .t-chip.c-adot { border-color: #f5c3bf; color: #a4241c; }
 .target-strip .t-chip.c-eeum { border-color: #c2d5f7; color: #1a56b0; }
 
@@ -1683,6 +1690,7 @@ html[data-theme="dark"] .row.groq .speaker { color: #b18cf7; }
 html[data-theme="dark"] .row.zai .speaker { color: #4fd0e4; }
 html[data-theme="dark"] .row.adot .speaker { color: #ff8a80; }
 html[data-theme="dark"] .row.eeum .speaker { color: #7aa8f0; }
+html[data-theme="dark"] .row.qwen .speaker { color: #f0abfc; }
 
 html[data-theme="dark"] .bubble {
   background: var(--bubble-ai); color: #e9f1f9;
@@ -1772,6 +1780,7 @@ html[data-theme="dark"] .target-strip .t-chip.c-muse { border-color: #7a4a24; co
 html[data-theme="dark"] .target-strip .t-chip.c-gemini { border-color: #2f5f8f; color: #7ab6f5; }
 html[data-theme="dark"] .target-strip .t-chip.c-groq { border-color: #523a86; color: #b18cf7; }
 html[data-theme="dark"] .target-strip .t-chip.c-zai { border-color: #2a6470; color: #4fd0e4; }
+html[data-theme="dark"] .target-strip .t-chip.c-qwen { border-color: #6f2f7a; color: #f0abfc; }
 html[data-theme="dark"] .target-strip .t-chip.c-adot { border-color: #7a302c; color: #ff8a80; }
 html[data-theme="dark"] .target-strip .t-chip.c-eeum { border-color: #2f4f86; color: #7aa8f0; }
 
@@ -1792,6 +1801,7 @@ html[data-theme="dark"] .ai-pick .c-muse.active .ai-label { color: #ff9a5c; }
 html[data-theme="dark"] .ai-pick .c-gemini.active .ai-label { color: #7ab6f5; }
 html[data-theme="dark"] .ai-pick .c-groq.active .ai-label { color: #b18cf7; }
 html[data-theme="dark"] .ai-pick .c-zai.active .ai-label { color: #4fd0e4; }
+html[data-theme="dark"] .ai-pick .c-qwen.active .ai-label { color: #f0abfc; }
 html[data-theme="dark"] .ai-pick .c-adot.active .ai-label { color: #ff8a80; }
 html[data-theme="dark"] .ai-pick .c-eeum.active .ai-label { color: #7aa8f0; }
 
@@ -1858,6 +1868,7 @@ html[data-theme="dark"] .group-card.muse .group-name { color: #ff9a5c; }
 html[data-theme="dark"] .group-card.gemini .group-name { color: #7ab6f5; }
 html[data-theme="dark"] .group-card.groq .group-name { color: #b18cf7; }
 html[data-theme="dark"] .group-card.zai .group-name { color: #4fd0e4; }
+html[data-theme="dark"] .group-card.qwen .group-name { color: #f0abfc; }
 html[data-theme="dark"] .group-card.adot .group-name { color: #ff8a80; }
 html[data-theme="dark"] .group-card.eeum .group-name { color: #7aa8f0; }
 html[data-theme="dark"] .group-wait { color: #a9bacb; }

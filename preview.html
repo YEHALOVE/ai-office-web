@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#bacee0">
-  <meta name="description" content="피클·메타 뮤즈·제미나이·Groq·Z.ai와 무료 모두의 AI 2사(에이닷올·이음큐브)가 함께 토론하는 AI 비서실">
+  <meta name="description" content="피클·메타 뮤즈·제미나이·Groq·Z.ai·Qwen과 무료 모두의 AI 2사(에이닷올·이음큐브)가 함께 토론하는 AI 비서실">
   <title>AI 비서실 · 디자인 미리보기</title>
   <!-- 다크·라이트 테마: 첫 화면이 깜빡이지 않도록 스타일보다 먼저 실행 -->
-  <script src="theme.js?v=20261216d"></script>
+  <script src="theme.js?v=20261219a"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="styles.css?v=20261216d">
+  <link rel="stylesheet" href="styles.css?v=20261219a">
   <script src="config.js"></script>
 </head>
 <body>
@@ -22,7 +22,7 @@
     <div class="login-card">
       <div class="logo-mark" aria-hidden="true">AI</div>
       <h1>AI 비서실</h1>
-      <p class="muted">피클 AI·메타 뮤즈·제미나이·Groq·Z.ai, 그리고 무료 <strong>모두의 AI 2사</strong>(에이닷올·이음큐브)가 함께 쓰는 웹 비서실이에요.<br>허용된 구글 계정으로 한 번 로그인하면 30일간 유지돼요.</p>
+      <p class="muted">피클 AI·메타 뮤즈·제미나이·Groq·Z.ai·Qwen, 그리고 무료 <strong>모두의 AI 2사</strong>(에이닷올·이음큐브)가 함께 쓰는 웹 비서실이에요.<br>허용된 구글 계정으로 한 번 로그인하면 30일간 유지돼요.</p>
       <div id="google-button" class="google-button"></div>
       <p id="login-error" class="error hidden"></p>
       <p id="setup-warning" class="setup hidden">
@@ -159,6 +159,9 @@
                 <button class="pill format ai-chip c-zai" type="button" data-ai="zai" aria-pressed="false">
                   <span class="ai-dot" aria-hidden="true">🧠</span><span class="ai-label">Z.ai</span><span class="ai-brand">GLM</span><span class="ai-state" aria-hidden="true"></span>
                 </button>
+                <button class="pill format ai-chip c-qwen" type="button" data-ai="qwen" aria-pressed="false">
+                  <span class="ai-dot" aria-hidden="true">🧩</span><span class="ai-label">Qwen</span><span class="ai-brand">Alibaba</span><span class="ai-state" aria-hidden="true"></span>
+                </button>
                 <button class="pill format ai-chip c-adot" type="button" data-ai="adot" aria-pressed="false">
                   <span class="ai-dot" aria-hidden="true">📞</span><span class="ai-label">에이닷올</span><span class="ai-brand">SKT</span><span class="ai-state" aria-hidden="true"></span>
                 </button>
@@ -196,7 +199,7 @@
                 </div>
               </div>
               <p class="opt-help" id="meeting-help">💬 토론만 — 토론하고 마지막에 결론만 정리해요.</p>
-              <div class="meeting-members" id="members">7자 토론 (에이닷올 · 이음큐브 · 제미나이 · Groq · Z.ai · 메타 뮤즈 · 피클)</div>
+              <div class="meeting-members" id="members">8자 토론 (에이닷올 · 이음큐브 · 제미나이 · Groq · Qwen · Z.ai · 메타 뮤즈 · 피클)</div>
             </div>
 
             <!-- 2단계 · 🎭 역할 배정 (회의·비교·질문 모두) -->
@@ -357,6 +360,7 @@
       items: 11, pending: 1, stopped: 0, skipped: 0, trash_entries: 0,
       gemini_configured: true, gemini_model: 'gemini-3.5-flash-lite',
       groq_configured: true, groq_model: 'openai/gpt-oss-120b',
+      qwen_configured: true, qwen_model: 'qwen/qwen3.8-27b',
       zai_configured: true, zai_model: 'glm-4.7-flash',
       adot_configured: true, adot_model: 'b2c_core_agent',
       eeum_configured: true, eeum_model: 'auto',
@@ -368,10 +372,10 @@
         {id: 'judge', label: '엄격 심사', desc: '모두 심사위원 — 감점 기준으로 냉정하게'}
       ],
       features: ['follow_up', 'quick_chips', 'role_presets', 'execute_dispatch', 'skip_turn', 'end_meeting'],
-      image_models: {gemini: 'gemini-3.5-flash-lite', groq: 'qwen/qwen3.8-27b', zai: 'glm-4.6v-flash'},
+      image_models: {gemini: 'gemini-3.5-flash-lite', groq: 'qwen/qwen3.8-27b', qwen: 'qwen/qwen3.8-27b', zai: 'glm-4.6v-flash'},
       commit: 'preview', server_time: new Date().toISOString()};
 
-    var LABEL = {gemini: '제미나이', groq: 'Groq', zai: 'Z.ai', adot: '에이닷올', eeum: '이음큐브',
+    var LABEL = {gemini: '제미나이', groq: 'Groq', qwen: 'Qwen', zai: 'Z.ai', adot: '에이닷올', eeum: '이음큐브',
       pickle: '피클 AI', 'agent-room': '메타 뮤즈', muse: '메타 뮤즈'};
 
     // ?gone=1 이면 이미 끝난(서버에 없는) 회의를 흉내 낸다 — '중단하지 못했어요' 대신
@@ -397,7 +401,7 @@
     }
 
     var TOPIC = '제미나이가 너무 느릴 때 회의를 어떻게 굴릴까?';
-    var PART = ['agent-room', 'pickle', 'gemini', 'groq', 'zai', 'adot', 'eeum'];
+    var PART = ['agent-room', 'pickle', 'gemini', 'groq', 'zai', 'qwen', 'adot', 'eeum'];
 
     // 진행 중인 7자 회의 — 3턴(제미나이)이 답을 기다리는, 사용자가 겪은 그 장면
     var items = [
@@ -506,6 +510,6 @@
   })();
   </script>
 
-  <script src="app.js?v=20261216d"></script>
+  <script src="app.js?v=20261219a"></script>
 </body>
 </html>
