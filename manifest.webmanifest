@@ -1,0 +1,41 @@
+{
+  "id": "/ai-office-web/",
+  "name": "AI 비서실",
+  "short_name": "AI 비서실",
+  "description": "피클·메타 뮤즈·제미나이·Groq·Z.ai·Qwen·에이닷올·이음큐브 — 8명의 AI와 함께 쓰는 AI 비서실",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/ai-office-web/",
+  "scope": "/ai-office-web/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#bacee0",
+  "theme_color": "#bacee0",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/ai-office-web/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ai-office-web/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ai-office-web/assets/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/ai-office-web/assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

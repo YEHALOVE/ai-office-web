@@ -4023,4 +4023,15 @@
   } else {
     boot();
   }
+
+  /* PWA — 서비스워커 등록 (안드로이드 크롬 '앱 설치' 조건 + 오프라인 대비)
+     sw.js는 같은 출처의 /ai-office-web/ 정적 파일만 network-first로 다루고,
+     외부 도메인(중계 서버·Google OAuth·CDN)은 가로채지도 캐시하지도 않는다. */
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function (err) {
+        if (window.console && console.warn) console.warn('서비스워커 등록 실패', err);
+      });
+    });
+  }
 })();
