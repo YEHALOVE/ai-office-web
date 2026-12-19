@@ -816,8 +816,11 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 }
 .code-details { border-top: 1px solid rgba(255, 255, 255, .1); }
 .code-details summary { padding: 6px 11px; font-size: 11.5px; color: #94a3b8; }
-.svg-preview { background: #fff; padding: 8px; display: flex; justify-content: center; }
-.inline-svg { width: 100%; max-width: 100%; height: auto; max-height: 280px; display: block; }
+.svg-preview { background: #fff; padding: 10px 8px 12px; display: flex; justify-content: center; overflow: visible; }
+/* viewBox 비율 상자 — flex 안에서 height:auto 가 어긋나 아래 글씨가 잘리는 것을 막는다 */
+.svg-frame { position: relative; width: 100%; max-width: min(100%, calc(280px * var(--ar, 1.5))); margin: 0 auto; }
+.svg-frame > svg.inline-svg { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; display: block; overflow: visible; }
+.inline-svg { width: 100%; max-width: 100%; height: auto; max-height: 280px; display: block; overflow: visible; }
 
 /* 프롬프트 카드 — '복사해서 다른 AI에 붙여넣기'라는 게 한눈에 보이게 */
 .code-card.prompt-card { box-shadow: inset 3px 0 0 var(--orange); }
@@ -840,6 +843,7 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 .group-state-summary.done { color: #166534; background: #dcfce7; }
 .group-state-summary.wait { color: var(--orange-dark); background: var(--orange-soft); }
 .group-state-summary.stopped { color: #b91c1c; background: #fee2e2; }
+.group-state-summary.skipped { color: #92400e; background: #fef3c7; }
 .group-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .group-card { border: 1px solid #e7edf3; border-left: 3px solid #e7edf3; border-radius: 9px; padding: 9px 10px; background: #fafcfe; min-width: 0; }
 .group-card.pickle { border-left-color: var(--c-pickle); }

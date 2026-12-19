@@ -101,7 +101,13 @@
   var IMAGE_DEFAULT_TEXT = '이 이미지를 보고 답해 주세요';
   var TRANSPARENT_PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   // Mermaid 도식 — ```mermaid 코드 블록을 실제 SVG 도식으로 그린다(필요할 때만 CDN 에서 불러온다).
-  var MERMAID_CDN = 'https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js';
+  // 여러 CDN 을 차례로 시도한다 — 하나가 막히거나 느려도 도식이 그려지게.
+  var MERMAID_CDNS = [
+    'https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js',
+    'https://unpkg.com/mermaid@11.17.2/dist/mermaid.min.js',
+    'https://fastly.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js'
+  ];
+  var MERMAID_CDN = MERMAID_CDNS[0];
   var MERMAID_FONT = 'Pretendard Variable, Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 
   var state = {
@@ -823,7 +829,19 @@
     }
     if (svg) {
       var preview = node('div', 'svg-preview');
-      preview.appendChild(svg);
+      var vb = String(svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+      var ratio = vb.length === 4 && vb[2] > 0 && vb[3] > 0 ? vb[2] / vb[3] : 0;
+      if (ratio) {
+        // 브라우저마다 flex 안 SVG 의 height:auto 비율 계산이 달라 아래 글씨가 잘리곤 한다.
+        // padding-bottom 비율 상자 안에 SVG 를 꽉 채워 어떤 브라우저에서도 viewBox 그대로 보이게 한다.
+        var frame = node('div', 'svg-frame');
+        frame.style.paddingBottom = (Math.round(10000 / ratio) / 100) + '%';
+        frame.style.setProperty('--ar', String(Math.round(ratio * 1000) / 1000));
+        frame.appendChild(svg);
+        preview.appendChild(frame);
+      } else {
+        preview.appendChild(svg);
+      }
       card.appendChild(preview);
       var details = node('details', 'code-details');
       details.appendChild(node('summary', '', '코드 보기'));
@@ -848,8 +866,123 @@
     failed: false,
     seq: 0,
     cache: {},
-    watching: false
+    watching: false,
+    queue: Promise.resolve()
   };
+
+  /** AI가 쓴 Mermaid 노드 라벨을 안전하게 보정한다.
+   *  - `A[다른 방(예: 공부방) 활용]` 처럼 라벨 안에 따옴표 없는 괄호·큰따옴표가 있으면 파싱이 깨진다
+   *    → 그런 라벨만 골라 쌍따옴표로 감싼다 (`A["다른 방(예: 공부방) 활용"]`).
+   *  - 엣지 라벨 `|속도(빠름)|`, 겹친 모양 `[[..]]`·`((..))`·`([..])`·`[(..)]`, `subgraph 방(1)` 도 같이 보정.
+   *  - 문제 없는 라벨과 다른 도식(sequenceDiagram 등)은 그대로 둔다.
+   *  - `<br/>`·`·`·`:`·`-` 는 mermaid 가 그대로 이해하므로 건드리지 않는다. */
+  function quoteMermaidShapeLabel(line) {
+    // subgraph 제목: subgraph 방(1) → subgraph "방(1)" (id[제목] 꼴이면 아래 노드 스캐너가 맡는다)
+    var sub = line.match(/^(\s*subgraph\s+)(\S.*)$/);
+    if (sub) {
+      var title = sub[2].trim();
+      var titleQuoted = title.length >= 2 && title.charAt(0) === '"' && title.charAt(title.length - 1) === '"';
+      if (title.indexOf('[') < 0 && !titleQuoted && /[()"]/.test(title)) {
+        return sub[1] + '"' + title.replace(/"/g, '#quot;') + '"';
+      }
+    }
+    var out = '';
+    var i = 0;
+    var n = line.length;
+    var inQuote = false;
+    function isIdent(ch) { return /[A-Za-z0-9_\u00C0-\uFFFF]/.test(ch); }
+    function wrap(text) { return '"' + text.trim().replace(/"/g, '#quot;') + '"'; }
+    /** i(여는 기호 시작)에서 라벨 본문 [bodyStart, bodyEnd) 와 닫는 기호 끝(end)을 찾는다. 없으면 null. */
+    function findLabel(i, open, close) {
+      var bodyStart = i + open.length;
+      if (open === '(' || open === '((' || open === '([' || open === '[(') {
+        // 괄호 모양은 괄호 깊이로 맞는 닫힘을 찾는다 — 라벨 안의 (예: 공부방) 같은 괄호를 견딘다
+        var parenStart = open === '[(' ? i + 1 : i;
+        var depth = 0;
+        var j = parenStart;
+        while (j < n) {
+          var c = line.charAt(j);
+          if (c === '"') { var q = line.indexOf('"', j + 1); if (q < 0) return null; j = q + 1; continue; }
+          if (c === '(') depth += 1;
+          else if (c === ')') {
+            depth -= 1;
+            if (depth === 0) {
+              if (close === ')]') { return line.charAt(j + 1) === ']' ? { bodyStart: bodyStart, bodyEnd: j, end: j + 2 } : null; }
+              if (close === '])') { return line.charAt(j - 1) === ']' ? { bodyStart: bodyStart, bodyEnd: j - 1, end: j + 1 } : null; }
+              if (close === '))') { return line.charAt(j - 1) === ')' ? { bodyStart: bodyStart, bodyEnd: j - 1, end: j + 1 } : null; }
+              return { bodyStart: bodyStart, bodyEnd: j, end: j + 1 };
+            }
+          }
+          j += 1;
+        }
+        return null;
+      }
+      var k = bodyStart;
+      while (k < n) {
+        var ch2 = line.charAt(k);
+        if (ch2 === '"') { var q2 = line.indexOf('"', k + 1); if (q2 < 0) return null; k = q2 + 1; continue; }
+        if (line.slice(k, k + close.length) === close) {
+          return { bodyStart: bodyStart, bodyEnd: k, end: k + close.length };
+        }
+        k += 1;
+      }
+      return null;
+    }
+    while (i < n) {
+      var ch = line.charAt(i);
+      if (ch === '"') { inQuote = !inQuote; out += ch; i += 1; continue; }
+      if (!inQuote && ch === '|') {
+        // 엣지 라벨 |...| — 괄호·따옴표가 있으면 통째로 감싼다
+        var bar = line.indexOf('|', i + 1);
+        if (bar > i) {
+          var edge = line.slice(i + 1, bar);
+          var edgeTrim = edge.trim();
+          var edgeQuoted = edgeTrim.length >= 2 && edgeTrim.charAt(0) === '"' && edgeTrim.charAt(edgeTrim.length - 1) === '"';
+          out += (!edgeQuoted && edgeTrim && /[()"]/.test(edge)) ? '|' + wrap(edgeTrim) + '|' : line.slice(i, bar + 1);
+          i = bar + 1;
+          continue;
+        }
+      }
+      if (!inQuote && (ch === '[' || ch === '(' || ch === '{') && i > 0 && isIdent(line.charAt(i - 1))) {
+        var next = line.charAt(i + 1);
+        // 모양 여는 기호/닫는 기호 결정 (겹친 모양 포함)
+        var open = ch;
+        var close = ch === '[' ? ']' : (ch === '(' ? ')' : '}');
+        if (ch === '[' && next === '[') { open = '[['; close = ']]'; }
+        else if (ch === '(' && next === '(') { open = '(('; close = '))'; }
+        else if (ch === '{' && next === '{') { open = '{{'; close = '}}'; }
+        else if (ch === '[' && next === '(') { open = '[('; close = ')]'; }
+        else if (ch === '(' && next === '[') { open = '(['; close = '])'; }
+        var span = findLabel(i, open, close);
+        if (span) {
+          var content = line.slice(span.bodyStart, span.bodyEnd);
+          var trimmed = content.trim();
+          var alreadyQuoted = trimmed.length >= 2 && trimmed.charAt(0) === '"' && trimmed.charAt(trimmed.length - 1) === '"';
+          if (!alreadyQuoted && trimmed && /[()"]/.test(content)) {
+            out += open + wrap(trimmed) + close;
+          } else {
+            out += line.slice(i, span.end);
+          }
+          i = span.end;
+          continue;
+        }
+      }
+      out += ch;
+      i += 1;
+    }
+    return out;
+  }
+
+  function prepareMermaidCode(code) {
+    var text = String(code || '');
+    var firstLine = (text.split(/\r?\n/).find(function (line) { return line.trim() && line.trim().indexOf('%%') !== 0; }) || '').trim();
+    // 순서도(flowchart/graph)만 라벨 보정 대상이다. 다른 도식은 원문 그대로.
+    if (!/^(flowchart|graph)\b/i.test(firstLine)) return text;
+    return text.split(/\r?\n/).map(function (line) {
+      if (/^\s*(style|classDef|class|linkStyle|click|end|direction|accTitle|accDescr|%%)\b/.test(line)) return line;
+      return quoteMermaidShapeLabel(line);
+    }).join('\n');
+  }
 
   function currentTheme() {
     return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
@@ -886,20 +1019,31 @@
     }
     if (mermaid.script) return mermaid.script;
     mermaid.script = new Promise(function (resolve, reject) {
-      var script = document.createElement('script');
-      script.src = MERMAID_CDN;
-      script.async = true;
-      script.onload = function () {
-        if (!window.mermaid) { mermaid.failed = true; reject(new Error('mermaid missing')); return; }
-        initMermaid();
-        resolve(window.mermaid);
-      };
-      script.onerror = function () {
-        mermaid.failed = true;
-        mermaid.script = null;
-        reject(new Error('mermaid load failed'));
-      };
-      document.head.appendChild(script);
+      // CDN 을 차례로 시도한다 (첫 CDN 이 막혀도 다음 CDN 으로)
+      var index = 0;
+      function attempt() {
+        if (index >= MERMAID_CDNS.length) {
+          mermaid.failed = true;
+          mermaid.script = null;
+          reject(new Error('mermaid load failed'));
+          return;
+        }
+        var script = document.createElement('script');
+        script.src = MERMAID_CDNS[index];
+        index += 1;
+        script.async = true;
+        script.onload = function () {
+          if (!window.mermaid) { attempt(); return; }
+          initMermaid();
+          resolve(window.mermaid);
+        };
+        script.onerror = function () {
+          if (script.parentNode) script.parentNode.removeChild(script);
+          attempt();
+        };
+        document.head.appendChild(script);
+      }
+      attempt();
     });
     if (!mermaid.watching && window.MutationObserver) {
       mermaid.watching = true;
@@ -939,25 +1083,40 @@
       if (cachedCard) cachedCard._mermaidSvg = mermaid.cache[key];
       return;
     }
-    loadMermaid().then(function (api) {
-      if (!api) throw new Error('mermaid missing');
-      var id = 'mmd-' + Date.now().toString(36) + '-' + (++mermaid.seq);
-      return Promise.resolve(api.render(id, code)).then(function (out) {
-        var svg = typeof out === 'string' ? out : (out && (out.svg || out.SVG)) || '';
-        if (!svg) throw new Error('empty diagram');
-        // mermaid 가 화면 밖에 잠깐 만든 임시 노드를 치운다
-        var temp = document.getElementById('d' + id) || document.getElementById(id);
-        if (temp && temp.parentNode && String(temp.tagName).toLowerCase() !== 'svg') temp.parentNode.removeChild(temp);
-        if (!host.isConnected) return;
-        if (currentTheme() !== theme) { renderMermaidInto(host, code); return; }
-        mermaid.cache[key] = svg;
-        host.innerHTML = svg;
-        host.classList.add('ready');
-        host.classList.remove('failed');
-        var card = host.closest ? host.closest('.mermaid-card') : null;
-        if (card) card._mermaidSvg = svg;
+    // mermaid.render 는 동시에 여러 번 부르면 서로 엉켜 실패한다 — 한 번에 하나씩 순서대로 그린다.
+    var run = mermaid.queue.then(function () {
+      return loadMermaid().then(function (api) {
+        if (!api) throw new Error('mermaid missing');
+        var id = 'mmd-' + Date.now().toString(36) + '-' + (++mermaid.seq);
+        var prepared = prepareMermaidCode(code);
+        function renderOnce(source) {
+          return Promise.resolve(api.render(id, source)).then(function (out) {
+            var svg = typeof out === 'string' ? out : (out && (out.svg || out.SVG)) || '';
+            if (!svg) throw new Error('empty diagram');
+            // mermaid 가 화면 밖에 잠깐 만든 임시 노드를 치운다
+            var temp = document.getElementById('d' + id) || document.getElementById(id);
+            if (temp && temp.parentNode && String(temp.tagName).toLowerCase() !== 'svg') temp.parentNode.removeChild(temp);
+            return svg;
+          });
+        }
+        return renderOnce(prepared).catch(function (err) {
+          // 보정한 코드가 실패하면 원문으로 한 번 더 시도한다(정상 도식을 깨지 않게)
+          if (prepared !== code) return renderOnce(code);
+          throw err;
+        }).then(function (svg) {
+          if (!host.isConnected) return;
+          if (currentTheme() !== theme) { renderMermaidInto(host, code); return; }
+          mermaid.cache[key] = svg;
+          host.innerHTML = svg;
+          host.classList.add('ready');
+          host.classList.remove('failed');
+          var card = host.closest ? host.closest('.mermaid-card') : null;
+          if (card) card._mermaidSvg = svg;
+        });
       });
-    }).catch(function () {
+    });
+    mermaid.queue = run.catch(function () {});
+    run.catch(function () {
       // mermaid 가 실패하며 화면 밖에 남긴 오류 도식을 치운다
       Array.prototype.forEach.call(document.querySelectorAll('[id^="dmmd-"]'), function (stray) {
         if (!stray.closest || !stray.closest('.mermaid-body')) stray.parentNode && stray.parentNode.removeChild(stray);
@@ -1821,7 +1980,11 @@
     line.appendChild(node('span', 'dot'));
     line.appendChild(node('span', 'status-text', text));
     var target = stopTargetFor(item);
-    if (target) line.appendChild(skipButton(target, '⏭️ 넘기기'));
+    if (target) {
+      line.appendChild(skipButton(target, '⏭️ 넘기기'));
+      // 회의·묶음이 아닌 단건 대기는 여기서도 바로 끝낼 수 있다
+      if (!item.group_id && !item.meeting_id) line.appendChild(endButton(target, '⏹️ 끝내기'));
+    }
     return line;
   }
 
@@ -1923,7 +2086,7 @@
   function endButton(target, label) {
     var button = node('button', 'stop-btn end', label || '⏹️ 회의 끝내기');
     button.type = 'button';
-    button.title = '이 회의를 여기서 끝냅니다. 이미 받은 답변은 그대로 남아요';
+    button.title = '지금 진행 중인 대기를 즉시 끝냅니다. 이미 받은 답변은 그대로 남아요';
     button.addEventListener('click', function (event) {
       event.preventDefault();
       event.stopPropagation();
@@ -1940,6 +2103,21 @@
    * - 서버가 잠들었거나 응답이 없으면 한 번 더 시도하고, 그래도 안 되면 짧게 안내한다.
    * - 명령이 성공하면 피드를 다시 맞춰 다음 주자를 바로 그리고, 1.2초 뒤 한 번 더 맞춘다.
    */
+  /** 서버 응답을 받자마자 화면에서도 대기 항목을 즉시 정리해 상단 바가 바로 사라지게 한다. */
+  function applyLocalResolve(target, status) {
+    if (!target) return;
+    var stamp = new Date().toISOString();
+    state.items.forEach(function (item) {
+      if (!item || item.status !== 'pending') return;
+      var hit = target.meeting_id ? item.meeting_id === target.meeting_id
+        : (target.group_id ? item.group_id === target.group_id : item.id === target.item_id);
+      if (!hit) return;
+      item.status = status;
+      if (status === 'skipped') { item.skipped = true; item.skipped_at = stamp; }
+      else { item.stopped = true; item.stopped_at = stamp; }
+    });
+  }
+
   function runAction(path, target, kind) {
     if (!target || state.stopping) return;
     state.stopping = true;
@@ -1958,6 +2136,13 @@
     }
     return attempt()
       .then(function (data) {
+        // 넘기기·끝내기가 서버에서 처리되면 다음 동기화를 기다리지 않고 화면의 대기 항목을
+        // 바로 정리한다 — 상단 진행 바(#live-bar)가 그 자리에서 즉시 사라진다.
+        if (data && data.ok && data.count) {
+          applyLocalResolve(target, kind === 'skip' ? 'skipped' : 'stopped');
+          state.renderKey = feedKey();
+          render();
+        }
         toast(actionToast(kind, data));
         state.imageFailed = {};
         return sync(true, true);
@@ -1977,7 +2162,11 @@
 
   function actionToast(kind, data) {
     var count = data && typeof data.count === 'number' ? data.count : 0;
-    if (kind === 'end') return count ? '회의를 끝냈어요 · ' + count + '건' : '이미 끝난 대화예요';
+    if (kind === 'end') {
+      if (!count) return '이미 끝난 대화예요';
+      if (data && data.meeting_id) return '회의를 끝냈어요 · ' + count + '건';
+      return '진행 중인 대기를 끝냈어요 · ' + count + '건';
+    }
     if (!count) return '이미 끝난 대화예요';
     if (data && data.next) return '이 비서를 넘겼어요 · 다음 주자로 넘어갑니다';
     return data && data.meeting_finished ? '이 비서를 넘겼어요 · 회의 마무리' : '건너뛰었어요';
@@ -2005,6 +2194,7 @@
     var compare = first.group_kind === 'compare';
     var pendingCount = items.filter(function (it) { return it.status === 'pending'; }).length;
     var stoppedCount = items.filter(function (it) { return it.status === 'stopped'; }).length;
+    var skippedCount = items.filter(function (it) { return it.status === 'skipped'; }).length;
 
     var row = node('div', 'row agent group-row');
     row.appendChild(node('div', 'avatar', compare ? '⚔️' : '🎯'));
@@ -2018,10 +2208,21 @@
     var head = node('div', 'group-head');
     var topicRow = node('div', 'group-topic-row');
     topicRow.appendChild(node('span', 'group-topic', oneLine(stripCompareHeader(first.topic || first.message || ''), 60)));
-    var stateChip = node('span', 'group-state-summary ' + (pendingCount ? 'wait' : (stoppedCount === items.length ? 'stopped' : 'done')),
-      pendingCount ? pendingCount + '개 답변 대기' : (stoppedCount === items.length ? '중단됨' : '모두 완료'));
+    var stateClass = pendingCount ? 'wait'
+      : (stoppedCount === items.length ? 'stopped'
+        : (skippedCount === items.length ? 'skipped' : 'done'));
+    var stateLabel = pendingCount ? pendingCount + '개 답변 대기'
+      : (stoppedCount === items.length ? '중단됨'
+        : (skippedCount === items.length ? '건너뜀'
+          : (skippedCount ? '완료 · ' + skippedCount + '건 건너뜀' : '모두 완료')));
+    var stateChip = node('span', 'group-state-summary ' + stateClass, stateLabel);
     topicRow.appendChild(stateChip);
-    if (pendingCount) topicRow.appendChild(skipButton(stopTargetFor(first), '⏭️ 넘기기'));
+    if (pendingCount) {
+      var groupTarget = stopTargetFor(first);
+      topicRow.appendChild(skipButton(groupTarget, '⏭️ 넘기기'));
+      // 남은 대기를 한 번에 정리 — 외부 AI(뮤즈·피클)가 응답하지 않아도 사용자가 바로 끝낼 수 있다
+      topicRow.appendChild(endButton(groupTarget, '⏹️ 전체 끝내기'));
+    }
     head.appendChild(topicRow);
     bubble.appendChild(head);
 
@@ -2210,6 +2411,8 @@
     row.appendChild(main);
     var actions = node('div', 'live-actions');
     actions.appendChild(skipButton(entry.target, '⏭️ 넘기기'));
+    // 단건·함께 질문·각자 비교에도 '끝내기'를 둔다 — 대기 중인 항목을 한 번에 정리
+    actions.appendChild(endButton(entry.target, first.group_id ? '⏹️ 전체 끝내기' : '⏹️ 끝내기'));
     row.appendChild(actions);
     return row;
   }
