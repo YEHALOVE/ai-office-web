@@ -315,6 +315,7 @@
   /** 피드 항목의 답변에서 인용 표기를 걷어낸 사본을 돌려준다(원본 항목은 그대로). */
   function cleanFeedItem(item) {
     if (!item || typeof item !== 'object' || typeof item.reply !== 'string') return item;
+    if (item.source === 'pickle') return item;  // 피클 답변은 원문 그대로(인용 표기 설명문 등)
     if (!/\\?\[(?:&#99;|cite)-\d+\]/i.test(item.reply)) return item;
     var copy = {};
     Object.keys(item).forEach(function (key) { copy[key] = item[key]; });
