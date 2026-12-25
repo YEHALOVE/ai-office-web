@@ -16,9 +16,9 @@
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
   <title>AI 비서실 · AI 8명과 함께</title>
   <!-- 다크·라이트 테마: 첫 화면이 깜빡이지 않도록 스타일보다 먼저 실행 -->
-  <script src="theme.js?v=20261219g"></script>
+  <script src="theme.js?v=20261225a"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="styles.css?v=20261219g">
+  <link rel="stylesheet" href="styles.css?v=20261225a">
   <script src="config.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -93,7 +93,9 @@
           <button class="tool-btn icon notify" id="notify-btn" type="button" title="새 답변 알림 소리 끄기" aria-label="새 답변 알림" aria-pressed="true">🔔</button>
         </div>
         <div class="backup-menu hidden" id="backup-menu" role="menu" aria-label="기록 내보내기">
+          <button type="button" data-export="pdf" role="menuitem">📄 PDF로 저장 (인쇄)</button>
           <button type="button" data-export="md" role="menuitem">📄 마크다운(.md)</button>
+          <button type="button" data-export="txt" role="menuitem">📝 텍스트(.txt)</button>
           <button type="button" data-export="json" role="menuitem">🧾 JSON(.json)</button>
         </div>
       </div>
@@ -195,10 +197,13 @@
                   <button class="pill small" type="button" data-turns="6">6턴</button>
                   <button class="pill small" type="button" data-turns="8">8턴</button>
                   <button class="pill small" type="button" data-turns="20">20턴</button>
+                  <button class="pill small" type="button" data-turns="50">50턴</button>
                   <button class="pill small" type="button" data-turns="100">100턴</button>
-                  <input class="turns-input" id="turns-custom" type="number" min="2" max="100" step="1"
-                         inputmode="numeric" placeholder="직접" aria-label="회의 턴 수 직접 입력 (2~100)"
-                         title="2~100 사이 숫자를 직접 입력">
+                  <button class="pill small" type="button" data-turns="200">200턴</button>
+                  <button class="pill small" type="button" data-turns="500">500턴</button>
+                  <input class="turns-input" id="turns-custom" type="number" min="2" max="500" step="1"
+                         inputmode="numeric" placeholder="직접" aria-label="회의 턴 수 직접 입력 (2~500)"
+                         title="2~500 사이 숫자를 직접 입력 (최대 500턴)">
                 </div>
               </div>
               <div class="opt-row">
@@ -242,6 +247,8 @@
                 <button class="pill format" type="button" data-format="prompt" title="다른 AI에 붙여넣어 쓸 완성형 프롬프트를 코드 블록으로">💬 프롬프트</button>
                 <button class="pill format" type="button" data-format="svg" title="인라인 SVG·Mermaid 플로우차트 도해 포함">📐 도해(SVG·Mermaid)</button>
                 <button class="pill format" type="button" data-format="image" title="AI가 답변에 어울리는 이미지를 함께 만들어 보여줘요">🖼️ 이미지</button>
+                <button class="pill format" type="button" data-format="document" title="문서(.md)로 저장하기 좋게 제목·요약·체크리스트 구조로 정리">📝 문서</button>
+                <button class="pill format" type="button" data-format="pdf" title="PDF로 저장해도 깔끔한 문서 형태로 정리 (답변 아래 PDF 저장 버튼)">📄 PDF</button>
               </div>
             </div>
 
@@ -383,6 +390,6 @@
     <div id="toast" class="toast hidden" role="status"></div>
   </main>
 
-  <script src="app.js?v=20261219g"></script>
+  <script src="app.js?v=20261225a"></script>
 </body>
 </html>

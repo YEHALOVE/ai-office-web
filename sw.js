@@ -9,8 +9,8 @@
  * 3) 오프라인일 때만 캐시로 응답하고, 그래도 없으면 안내 문구를 돌려준다.
  */
 const CACHE_PREFIX = 'ai-office-shell-';
-// 2026-12-19: 각자대답·묶음 상단 바 끝내기/즉시 정리 + SVG 비율 상자·Mermaid 순차 렌더·라벨 보정 — 새 캐시
-const CACHE = CACHE_PREFIX + 'v4';
+// 2026-12-25: 턴 수 500·직접 입력 수정 + 코드 접기 렌더 + PDF/문서(.md·.txt) 내보내기 — 새 캐시
+const CACHE = CACHE_PREFIX + 'v5';
 
 /* 설치 시 미리 받아 둘 앱 껍데기 (모두 이 저장소 안의 상대 경로) */
 const SHELL = [

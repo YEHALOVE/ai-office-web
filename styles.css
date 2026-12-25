@@ -816,6 +816,20 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 }
 .code-details { border-top: 1px solid rgba(255, 255, 255, .1); }
 .code-details summary { padding: 6px 11px; font-size: 11.5px; color: #94a3b8; }
+/* 일반 대화에 섞인 원시 코드 — 접어 둔 카드(요약 줄만 보이고 눌러야 펼쳐진다) */
+.code-card.code-collapsed { background: #eef3f8; color: var(--navy); }
+.code-collapsed > summary.code-summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 10px; cursor: pointer; list-style: none; outline: none;
+}
+.code-collapsed > summary.code-summary::-webkit-details-marker { display: none; }
+.code-collapsed .code-summary .code-lang { color: #3d5a73; }
+.code-lines { flex: none; font-size: 10.5px; font-weight: 700; color: #5c7389; }
+.code-collapsed[open] > summary.code-summary { border-bottom: 1px solid #d5e2ee; }
+.code-collapsed .code-head { background: rgba(16, 42, 67, .06); }
+.code-collapsed .code-head .code-lang { color: #40566b; }
+.code-collapsed .code-head .copy-btn { border-color: #9db6cc; color: #102a43; }
+.code-collapsed pre code { color: var(--navy); }
 .svg-preview { background: #fff; padding: 10px 8px 12px; display: flex; justify-content: center; overflow: visible; }
 /* viewBox 비율 상자 — flex 안에서 height:auto 가 어긋나 아래 글씨가 잘리는 것을 막는다 */
 .svg-frame { position: relative; width: 100%; max-width: min(100%, calc(280px * var(--ar, 1.5))); margin: 0 auto; }
@@ -959,6 +973,10 @@ textarea:focus { border-color: var(--orange); outline: none; box-shadow: 0 0 0 3
 .foot-btn.execute:hover { background: #e2f7eb; border-color: #2e9e5b; }
 .foot-btn.notion { border: 1px solid #cfd4dc; background: #f7f8fa; color: #2f3437; }
 .foot-btn.notion:hover { background: #eceef2; border-color: #9aa3af; }
+.foot-btn.pdf { border: 1px solid #c7d2fe; background: #eef2ff; color: #3730a3; }
+.foot-btn.pdf:hover { background: #e0e7ff; border-color: #818cf8; }
+.foot-btn.doc { border: 1px solid #cfd4dc; background: #f7f8fa; color: #2f3437; }
+.foot-btn.doc:hover { background: #eceef2; border-color: #9aa3af; }
 
 /* 🏆 1등 안 */
 .thread-winner {
@@ -1839,6 +1857,18 @@ html[data-theme="dark"] .foot-btn.execute { background: #16301f; border-color: #
 html[data-theme="dark"] .foot-btn.execute:hover { background: #1a3d28; border-color: #47a06c; }
 html[data-theme="dark"] .foot-btn.notion { background: #22303d; border-color: #3f5163; color: #dbe7f2; }
 html[data-theme="dark"] .foot-btn.notion:hover { background: #2a3b4c; border-color: #55708a; }
+html[data-theme="dark"] .foot-btn.pdf { background: #1e2438; border-color: #3d4a7a; color: #c7d2fe; }
+html[data-theme="dark"] .foot-btn.pdf:hover { background: #252d47; border-color: #818cf8; }
+html[data-theme="dark"] .foot-btn.doc { background: #22303d; border-color: #3f5163; color: #dbe7f2; }
+html[data-theme="dark"] .foot-btn.doc:hover { background: #2a3b4c; border-color: #55708a; }
+html[data-theme="dark"] .code-card.code-collapsed { background: #16222e; color: #dbe7f2; }
+html[data-theme="dark"] .code-collapsed .code-summary .code-lang { color: #9db6cc; }
+html[data-theme="dark"] .code-collapsed .code-lines { color: #8aa5be; }
+html[data-theme="dark"] .code-collapsed[open] > summary.code-summary { border-bottom-color: #2b3d4f; }
+html[data-theme="dark"] .code-collapsed .code-head { background: rgba(255, 255, 255, .05); }
+html[data-theme="dark"] .code-collapsed .code-head .code-lang { color: #9db6cc; }
+html[data-theme="dark"] .code-collapsed .code-head .copy-btn { border-color: #55708a; color: #dbe7f2; }
+html[data-theme="dark"] .code-collapsed pre code { color: #dbe7f2; }
 
 /* ---- 🏆 1등 안 ---- */
 html[data-theme="dark"] .group-card.winner {
@@ -2204,10 +2234,11 @@ html, body { overscroll-behavior: none; }
 .mermaid-fallback code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.55; white-space: pre; color: #dbe7f2; }
 .mermaid-body.failed { background: #0b131b; }
 .mermaid-body.failed .mermaid-loading { display: none; }
-.mermaid-body.failed .mermaid-fallback { display: block; }
+/* 렌더 실패 시 원시 코드 덩어리가 뚝 튀어나오지 않게 — 안내만 보여 주고 원본은 아래 ‘코드 보기’에 접어 둔다 */
+.mermaid-body.failed .mermaid-fallback { display: none; }
 .mermaid-body.failed::before {
-  content: '도식을 그리지 못해 원본 코드로 보여요'; width: 100%; text-align: left;
-  font-size: 11px; font-weight: 700; color: #ffc79a; padding: 0 11px;
+  content: '도식을 그리지 못했어요 · 원본 코드는 카드 아래 ‘코드 보기’에서 볼 수 있어요'; width: 100%; text-align: left;
+  font-size: 11px; font-weight: 700; color: #ffc79a; padding: 6px 11px;
 }
 
 /* ---------------------------------------------------- 🔍 도식 크게 보기 모달 */

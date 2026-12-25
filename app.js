@@ -32,16 +32,17 @@
   var DOW_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
   var ARCHIVE_MAX_CHARS = 2200000;
   var ARCHIVE_MAX_ITEMS = 1200;
-  var TURN_CHOICES = [4, 6, 8, 20, 100];
+  var TURN_CHOICES = [4, 6, 8, 20, 50, 100, 200, 500];
   var TURN_MIN = 2;
-  var TURN_MAX = 100;
+  var TURN_MAX = 500;
   // 작업 방식 3가지 · 회의 모드 · 출력 형태
   var WORK_MODES = ['ask', 'meeting', 'compare'];
   var MEETING_MODES = ['discuss', 'execute'];
   // 순서는 화면 칩 순서와 같다(💬 프롬프트는 코드 다음).
-  var FORMATS = ['text', 'table', 'code', 'prompt', 'svg', 'image'];
+  var FORMATS = ['text', 'table', 'code', 'prompt', 'svg', 'image', 'document', 'pdf'];
   var FORMAT_NAMES = {
-    text: '텍스트', table: '표', code: '코드', prompt: '프롬프트', svg: '도해', image: '이미지'
+    text: '텍스트', table: '표', code: '코드', prompt: '프롬프트', svg: '도해', image: '이미지',
+    document: '문서', pdf: 'PDF'
   };
   // 화면 칩 순서 — 내 AI 2명 → 유료 키 AI(Groq 키 공유 Qwen 포함) → 무료 '모두의 AI' 2사
   var AI_TARGETS = ['pickle', 'muse', 'gemini', 'groq', 'zai', 'qwen', 'adot', 'eeum'];
@@ -321,6 +322,8 @@
     return String(text || '')
       .replace(/^\[이전 대화 맥락\][\s\S]*?\n\n/, '')
       .replace(/^\[자동 회의\s*\d+\s*\/\s*\d+\]\s*주제\s*:\s*/, '')
+      // 앱이 뒤에 붙인 지시문([출력 형태]·[실행 모드]·[역할 배정])은 화면에 보여 줄 필요가 없다
+      .replace(/\n\s*\[(?:출력 형태|실행 모드|역할 배정[^\]]*)\][\s\S]*$/, '')
       .trim();
   }
 
@@ -1258,19 +1261,80 @@
     state.diagramOpen = false;
   }
 
+  /** 언어 표시가 없는 코드 블록이 실제 코드인지 — 아니면 그냥 글이다(AI 답변에서 원시 코드가 튀어나오지 않게). */
+  function looksLikeCode(code) {
+    var lines = String(code || '').split('\n').filter(function (line) { return line.trim(); });
+    if (!lines.length) return false;
+    var signals = 0;
+    lines.forEach(function (line) {
+      var s = line.trim();
+      if (/^(def |class |import |from \w+ import|function |const |let |var |#include|package |public |async |await |return\b|SELECT |INSERT |CREATE |#!\/)/.test(s)) signals += 1;
+      else if (/[;{}]$/.test(s) || s.indexOf('=>') > -1 || /\w+\([^)]*\)\s*[:{]$/.test(s)) signals += 1;
+      else if (/<\/?[a-zA-Z][\w-]*[^>]*>$/.test(s)) signals += 1;
+    });
+    return signals >= 1 && signals >= Math.max(1, Math.floor(lines.length / 4));
+  }
+
+  /** 일반 답변에 섞여 들어온 코드 — 접어 둔 카드(눌러서 보기 · 복사). 원시 코드가 펼쳐지지 않는다. */
+  function collapsedCodeCard(lang, code) {
+    var lines = String(code || '').split('\n').length;
+    var details = node('details', 'code-card code-collapsed');
+    var summary = node('summary', 'code-summary');
+    summary.appendChild(node('span', 'code-lang', '📎 ' + (lang ? lang + ' ' : '') + '코드 참고'));
+    summary.appendChild(node('span', 'code-lines', lines + '줄 · 눌러서 보기'));
+    details.appendChild(summary);
+    var head = node('div', 'code-head');
+    head.appendChild(node('span', 'code-lang', (lang || 'code') + ' · 접어 둔 코드'));
+    var copy = node('button', 'copy-btn', '📋 복사');
+    copy.type = 'button';
+    copy.setAttribute('aria-label', '코드 복사');
+    copy.addEventListener('click', function () {
+      copyText(code).then(function () {
+        copy.textContent = '✓ 복사됨';
+        setTimeout(function () { copy.textContent = '📋 복사'; }, 1400);
+      }).catch(function () { toast('복사하지 못했어요'); });
+    });
+    head.appendChild(copy);
+    details.appendChild(head);
+    var pre = node('pre');
+    pre.appendChild(node('code', '', code));
+    details.appendChild(pre);
+    return details;
+  }
+
+  var PLAIN_FENCE_NAMES = { '': 1, text: 1, txt: 1, plain: 1, plaintext: 1, markdown: 1, md: 1 };
+
   function renderRich(container, text, formats) {
-    var promptMode = (formats || []).indexOf('prompt') > -1;
+    var fmt = formats || [];
+    var promptMode = fmt.indexOf('prompt') > -1;
+    var codeAllowed = fmt.indexOf('code') > -1 || promptMode;
+    var before = container.childNodes.length;
     splitFences(text).forEach(function (block) {
       if (block.code !== undefined) {
-        if (block.lang === 'mermaid') {
+        var lang = String(block.lang || '').toLowerCase();
+        if (lang === 'mermaid') {
           container.appendChild(mermaidCard(block.code));
+        } else if (isPromptBlock(lang, promptMode)) {
+          container.appendChild(codeCard(lang, block.code, promptMode));
+        } else if (lang === 'svg' || /^\s*<svg[\s>]/i.test(block.code)) {
+          container.appendChild(codeCard(lang, block.code, promptMode));
+        } else if (PLAIN_FENCE_NAMES[lang] && !looksLikeCode(block.code)) {
+          // ```markdown·```text 로 감싼 답변은 코드가 아니라 글이다 — 그대로 글·표로 그린다
+          if (block.code && block.code.trim()) renderTextBlocks(container, block.code);
+        } else if (codeAllowed) {
+          container.appendChild(codeCard(lang, block.code, promptMode));
         } else {
-          container.appendChild(codeCard(block.lang, block.code, promptMode));
+          // 일반 대화에 섞인 원시 코드는 접어 둔다(핵심 답변은 앞뒤 글에서 그대로 보인다)
+          container.appendChild(collapsedCodeCard(lang, block.code));
         }
       } else if (block.text && block.text.trim()) {
         renderTextBlocks(container, block.text);
       }
     });
+    // 안전 가드: 무엇도 못 그렸으면 원문을 그대로 텍스트로 보여 준다(빈 말풍선 금지)
+    if (container.childNodes.length === before && String(text || '').trim()) {
+      container.appendChild(document.createTextNode(String(text)));
+    }
   }
 
 
@@ -1534,6 +1598,17 @@
       .then(function () { setRefreshing(false); });
   }
 
+  /** 3초 폴링 피드 한도 — 지금 설정했거나 보고 있는 회의의 턴 수만큼은 다 받는다(200~500). */
+  function feedLimit() {
+    var limit = 200;
+    if (state.meetingTurns) limit = Math.max(limit, state.meetingTurns + 10);
+    (state.items || []).forEach(function (item) {
+      var max = Number(item && item.max_turns) || 0;
+      if (max >= 2) limit = Math.max(limit, max + 10);
+    });
+    return Math.min(500, limit);
+  }
+
   function sync(quiet, force) {
     if (!state.token) return Promise.resolve(false);
     // 이전 feed 요청이 아직 응답 대기 중이면 새로 쏘지 않는다(3초 폴링 안전장치)
@@ -1541,7 +1616,7 @@
       if (force) state.syncForce = true;  // 끝난 뒤 한 번 더 맞춘다
       return state.syncing;
     }
-    state.syncing = api('/api/muse-chat/feed?limit=200')
+    state.syncing = api('/api/muse-chat/feed?limit=' + feedLimit())
       .then(function (data) {
         state.items = (Array.isArray(data.items) ? data.items : []).map(cleanFeedItem);
         // 받은 대화는 브라우저 보관함에도 쌓아 둔다(서버 재배포로 비어도 지난 기록 보존)
@@ -3604,11 +3679,257 @@
     return lines.join('\n') + '\n';
   }
 
+  // ------------------------------------------- 📄 PDF · 문서(.md/.txt) 내보내기
+  function escapeHtml(text) {
+    return String(text === undefined || text === null ? '' : text)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  /** 인쇄용 PDF 문서 스타일 — 흰 종이에 한글이 깔끔하게 찍히도록 그려 쓰기의 클래스만 다시 정의한다. */
+  function printCss() {
+    return [
+      '@page { margin: 14mm 12mm; }',
+      '* { box-sizing: border-box; }',
+      'html, body { margin: 0; padding: 0; background: #fff; color: #14212e; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; font-size: 11.5pt; line-height: 1.65; -webkit-print-color-adjust: exact; print-color-adjust: exact; }',
+      '.print-toolbar { position: sticky; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; background: #102a43; color: #fff; font-size: 13px; z-index: 10; }',
+      '.print-toolbar button { border: 0; border-radius: 999px; padding: 8px 16px; background: #f97316; color: #fff; font-weight: 800; font-size: 13px; cursor: pointer; }',
+      '.print-page { max-width: 820px; margin: 0 auto; padding: 24px 18px 60px; }',
+      '.doc-title { font-size: 20pt; margin: 0 0 4px; }',
+      '.doc-meta { color: #5c7389; font-size: 9.5pt; margin-bottom: 18px; }',
+      '.thread-block { border-top: 2px solid #102a43; padding-top: 12px; margin-top: 22px; }',
+      '.thread-title { font-size: 13.5pt; margin: 0 0 2px; }',
+      '.thread-sub { color: #5c7389; font-size: 9.5pt; margin-bottom: 10px; }',
+      '.msg { margin: 10px 0 14px; page-break-inside: avoid; }',
+      '.msg .who { font-weight: 800; font-size: 10.5pt; color: #102a43; margin-bottom: 3px; }',
+      '.msg.user .who { color: #a94a0b; }',
+      '.msg.user .body { background: #fff7ef; border: 1px solid #f3c39c; border-radius: 8px; padding: 8px 12px; white-space: pre-wrap; }',
+      '.msg.ai .body { padding: 0 2px; }',
+      '.rich-p { margin: 0 0 6px; white-space: pre-wrap; }',
+      '.rich-h { font-weight: 800; font-size: 11.5pt; margin: 10px 0 4px; color: #102a43; }',
+      '.rich-list { margin: 4px 0 8px; padding-left: 20px; }',
+      '.rich-quote { margin: 6px 0; padding: 4px 10px; border-left: 3px solid #9db6cc; color: #40566b; }',
+      '.rich-hr { border: 0; border-top: 1px solid #d5e2ee; margin: 10px 0; }',
+      '.table-scroll { overflow: visible; margin: 8px 0; }',
+      'table { width: 100%; border-collapse: collapse; font-size: 10pt; }',
+      'th, td { border: 1px solid #c5d3e0; padding: 5px 8px; text-align: left; vertical-align: top; }',
+      'th { background: #102a43; color: #fff; }',
+      '.svg-preview, .mermaid-body { background: #fff; padding: 8px 4px; text-align: center; page-break-inside: avoid; }',
+      '.svg-frame { position: relative; width: 100%; margin: 0 auto; }',
+      '.svg-frame > svg.inline-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }',
+      'svg { max-width: 100%; height: auto; }',
+      '.inline-svg { display: block; max-width: 100%; height: auto; }',
+      '.code-card { border: 1px solid #c5d3e0; border-radius: 6px; margin: 6px 0; background: #f6f9fc; page-break-inside: avoid; }',
+      '.code-head { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px; border-bottom: 1px solid #d5e2ee; font-size: 9pt; color: #40566b; }',
+      '.code-card pre { margin: 0; padding: 6px 8px; white-space: pre-wrap; word-break: break-word; font-size: 8.5pt; }',
+      '.code-collapsed, .mermaid-loading, .mermaid-fallback, .md-save, .copy-btn, .code-tools { display: none !important; }',
+      '.md-figure { margin: 8px 0; }',
+      '.md-image, .bubble-image { max-width: 100%; max-height: 120mm; display: block; margin: 6px auto; border-radius: 6px; }',
+      '.md-caption { text-align: center; font-size: 9pt; color: #5c7389; }',
+      '@media print { .print-toolbar { display: none !important; } }'
+    ].join('\n');
+  }
+
+  /** 인쇄용으로 답변 하나를 그리고, 접어 둔 코드·버튼은 걷어 낸다. mermaid 는 이미 그려 둔 SVG 를 그대로 넣는다. */
+  function printReplyBox(item) {
+    var box = document.createElement('div');
+    box.className = 'print-rich';
+    var text = String(item.reply || '');
+    var fmt = item.output_formats || [];
+    var promptMode = fmt.indexOf('prompt') > -1;
+    var codeAllowed = fmt.indexOf('code') > -1 || promptMode;
+    splitFences(text).forEach(function (block) {
+      if (block.code !== undefined) {
+        var lang = String(block.lang || '').toLowerCase();
+        if (lang === 'mermaid') {
+          var svg = mermaid.cache[currentTheme() + '|' + block.code];
+          if (svg) {
+            var host = document.createElement('div');
+            host.className = 'mermaid-body ready';
+            host.innerHTML = svg;
+            box.appendChild(host);
+          }
+        } else if (isPromptBlock(lang, promptMode) || lang === 'svg' || /^\s*<svg[\s>]/i.test(block.code)) {
+          box.appendChild(codeCard(lang, block.code, promptMode));
+        } else if (PLAIN_FENCE_NAMES[lang] && !looksLikeCode(block.code)) {
+          if (block.code && block.code.trim()) renderTextBlocks(box, block.code);
+        } else if (codeAllowed) {
+          box.appendChild(codeCard(lang, block.code, promptMode));
+        }
+        // 일반 대화의 원시 코드는 인쇄에서 접은 채로 뺀다
+      } else if (block.text && block.text.trim()) {
+        renderTextBlocks(box, block.text);
+      }
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('.code-collapsed, .md-save, .copy-btn, .code-tools'), function (el) {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+    return box;
+  }
+
+  function printReplyHtml(item) {
+    return printReplyBox(item).innerHTML;
+  }
+
+  /** DOM을 사람이 읽기 좋은 일반 텍스트로 (표는 ' | ', 목록은 '- ', 도식 SVG 글자는 건너뜀) */
+  function domToPlainText(root) {
+    var out = [];
+    function walk(el) {
+      if (el.nodeType === 3) { out.push(el.nodeValue); return; }
+      if (el.nodeType !== 1) return;
+      var tag = el.tagName.toLowerCase();
+      if (el.classList && (el.classList.contains('code-collapsed') || el.classList.contains('md-save') || el.classList.contains('copy-btn') || el.classList.contains('code-tools'))) return;
+      if (tag === 'svg' || tag === 'button') return;
+      if (tag === 'br') { out.push('\n'); return; }
+      if (tag === 'hr') { out.push('\n---\n'); return; }
+      if (tag === 'img') { if (el.alt) out.push('[이미지: ' + el.alt + ']'); return; }
+      if (tag === 'table') {
+        Array.prototype.forEach.call(el.querySelectorAll('tr'), function (tr) {
+          var cells = [];
+          Array.prototype.forEach.call(tr.children, function (c) { cells.push(String(c.textContent || '').trim()); });
+          out.push(cells.join(' | ') + '\n');
+        });
+        return;
+      }
+      if (tag === 'li') {
+        out.push('- ');
+        Array.prototype.forEach.call(el.childNodes, walk);
+        out.push('\n');
+        return;
+      }
+      var block = /^(p|div|h[1-6]|blockquote|ul|ol|pre|figure|section)$/.test(tag);
+      if (block) out.push('\n');
+      Array.prototype.forEach.call(el.childNodes, walk);
+      if (block) out.push('\n');
+    }
+    Array.prototype.forEach.call(root.childNodes, walk);
+    return out.join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  function replyPlainText(item) {
+    return domToPlainText(printReplyBox(item));
+  }
+
+  /** 인쇄용 PDF 문서 한 장(HTML) — 한글 폰트·표·도식·이미지가 그대로 들어간다. */
+  function buildPrintDocument(threads, title) {
+    var p = kst(new Date().toISOString());
+    var parts = [];
+    parts.push('<!doctype html><html lang="ko"><head><meta charset="utf-8">');
+    parts.push('<meta name="viewport" content="width=device-width, initial-scale=1">');
+    parts.push('<title>' + escapeHtml(title) + '</title><style>' + printCss() + '</style></head><body>');
+    parts.push('<div class="print-toolbar"><button type="button" id="print-btn">🖨️ 인쇄 / PDF로 저장</button><span>인쇄 대화상자가 열리면 대상을 ‘PDF로 저장’으로 골라 저장하세요.</span></div>');
+    parts.push('<div class="print-page">');
+    parts.push('<h1 class="doc-title">' + escapeHtml(title) + '</h1>');
+    parts.push('<div class="doc-meta">AI 비서실 · ' + p.y + '-' + two(p.m) + '-' + two(p.d) + ' ' + two(p.h) + ':' + two(p.min) + ' (KST) · 질문 ' + threads.length + '개 · 항목 ' + countItems(threads) + '건</div>');
+    threads.forEach(function (thread) {
+      var when = kst(thread.at);
+      parts.push('<section class="thread-block">');
+      parts.push('<h2 class="thread-title">' + escapeHtml(threadTitle(thread)) + '</h2>');
+      parts.push('<div class="thread-sub">' + escapeHtml((when ? isoDay(when) + ' ' + timeLabel(thread.at) + ' · ' : '') + (previewOf(thread) || '')) + '</div>');
+      thread.items.forEach(function (item) {
+        if (item.origin === 'user') {
+          parts.push('<div class="msg user"><div class="who">' + (item.interjection ? '나 (✋ 중간 개입)' : '나') + ' · ' + escapeHtml(timeLabel(item.created_at)) + '</div><div class="body">' + escapeHtml(stripHeader(item.message || '')) + '</div></div>');
+        }
+        if (item.reply) {
+          var who = speakerName(item.source) + (isMeeting(item) ? ' · ' + turnsText(item) + '턴' : '');
+          parts.push('<div class="msg ai"><div class="who">' + escapeHtml(who) + ' · ' + escapeHtml(timeLabel(item.replied_at || item.created_at)) + '</div><div class="body">' + printReplyHtml(item));
+          if (item.has_image && state.images[item.id]) {
+            parts.push('<figure class="md-figure"><img class="bubble-image" alt="첨부 이미지" src="' + escapeHtml(state.images[item.id]) + '"></figure>');
+          }
+          if (item.has_reply_image && state.replyImages[item.id]) {
+            parts.push('<figure class="md-figure"><img class="bubble-image" alt="답변 이미지" src="' + escapeHtml(state.replyImages[item.id]) + '"></figure>');
+          }
+          parts.push('</div></div>');
+        } else if (item.status === 'pending') {
+          parts.push('<div class="msg ai"><div class="who">' + escapeHtml(speakerName(item.source)) + '</div><div class="body">(답변 대기 중)</div></div>');
+        }
+      });
+      parts.push('</section>');
+    });
+    parts.push('</div>');
+    parts.push('<script>document.getElementById("print-btn").addEventListener("click", function () { window.print(); }); window.addEventListener("load", function () { setTimeout(function () { try { window.print(); } catch (e) {} }, 300); });<\/script>');
+    parts.push('</body></html>');
+    return parts.join('');
+  }
+
+  /** 인쇄용 PDF 화면을 새 창으로 열고 인쇄 대화상자를 띄운다(대상: PDF로 저장). */
+  function openPrintView(threads, title) {
+    if (!threads || !threads.length) { toast('PDF로 저장할 기록이 없어요'); return false; }
+    var html = buildPrintDocument(threads, title);
+    var win = null;
+    try { win = window.open('', '_blank'); } catch (err) { win = null; }
+    if (!win) { toast('팝업이 막혔어요 · 브라우저 팝업을 허용한 뒤 다시 눌러 주세요'); return false; }
+    try {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    } catch (err) { toast('PDF 화면을 열지 못했어요'); return false; }
+    toast('🖨️ PDF 저장 화면을 열었어요 · 인쇄 대화상자에서 ‘PDF로 저장’을 고르세요');
+    return true;
+  }
+
+  function openThreadPdf(thread) {
+    if (!thread || !thread.items.length) { toast('PDF로 저장할 기록이 없어요'); return; }
+    openPrintView([thread], previewOf(thread) || threadTitle(thread));
+  }
+
+  function threadMarkdown(thread) {
+    var when = kst(thread.at);
+    var lines = [];
+    lines.push('# ' + threadTitle(thread) + (when ? ' · ' + isoDay(when) + ' ' + timeLabel(thread.at) : ''));
+    lines.push('');
+    lines.push('- 주제: ' + oneLine(previewOf(thread), 160));
+    lines.push('');
+    thread.items.forEach(function (item) {
+      if (item.origin === 'user') appendQuote(lines, item.interjection ? '나 (✋ 중간 개입)' : '나', stripHeader(item.message || ''));
+      if (item.reply) appendQuote(lines, speakerName(item.source) + (isMeeting(item) ? ' (' + turnsText(item) + ')' : ''), item.reply);
+      if (item.status === 'pending') appendQuote(lines, speakerName(item.source), '(답변 대기 중)');
+    });
+    return lines.join('\n').replace(/\n{3,}/g, '\n\n') + '\n';
+  }
+
+  function downloadThreadMarkdown(thread) {
+    if (!thread || !thread.items.length) { toast('저장할 기록이 없어요'); return; }
+    var ok = downloadFile('ai-office-' + thread.kind + '-' + stampName() + '.md', threadMarkdown(thread), 'text/markdown;charset=utf-8');
+    toast(ok ? '📝 이 대화를 .md 문서로 저장했어요' : '저장하지 못했어요 · 브라우저 다운로드를 확인해 주세요');
+  }
+
+  /** 전체 기록을 사람이 읽기 좋은 일반 텍스트(.txt)로 */
+  function buildPlainText(threads) {
+    var p = kst(new Date().toISOString());
+    var lines = [];
+    lines.push('AI 비서실 기록');
+    lines.push('내보낸 때: ' + p.y + '-' + two(p.m) + '-' + two(p.d) + ' ' + two(p.h) + ':' + two(p.min) + ' (KST)');
+    lines.push('질문 ' + threads.length + '개 · 항목 ' + countItems(threads) + '건');
+    threads.forEach(function (thread) {
+      var when = kst(thread.at);
+      lines.push('');
+      lines.push('==============================');
+      lines.push(threadTitle(thread) + (when ? ' · ' + isoDay(when) + ' ' + timeLabel(thread.at) : ''));
+      lines.push('주제: ' + (previewOf(thread) || ''));
+      thread.items.forEach(function (item) {
+        lines.push('');
+        if (item.origin === 'user') lines.push('[나' + (item.interjection ? ' · ✋ 중간 개입' : '') + '] ' + stripHeader(item.message || ''));
+        if (item.reply) {
+          lines.push('[' + speakerName(item.source) + (isMeeting(item) ? ' ' + turnsText(item) + '턴' : '') + ']');
+          lines.push(replyPlainText(item));
+        } else if (item.status === 'pending') {
+          lines.push('[' + speakerName(item.source) + '] (답변 대기 중)');
+        }
+      });
+    });
+    return lines.join('\n').replace(/\n{3,}/g, '\n\n') + '\n';
+  }
+
   function exportChat(format) {
     var threads = visibleThreads();
     if (!threads.length) { toast('내보낼 기록이 없어요'); return; }
     var name = 'ai-office-' + (state.showArchive ? '보관함-' : '') + '기록-' + stampName();
     var ok = false;
+    if (format === 'pdf') {
+      ok = openPrintView(threads, 'AI 비서실 기록');
+      return;
+    }
     if (format === 'json') {
       var items = [];
       threads.forEach(function (thread) { thread.items.forEach(function (item) { items.push(item); }); });
@@ -3621,10 +3942,13 @@
         count: items.length,
         items: items
       }, null, 2), 'application/json;charset=utf-8');
+    } else if (format === 'txt') {
+      ok = downloadFile(name + '.txt', buildPlainText(threads), 'text/plain;charset=utf-8');
     } else {
       ok = downloadFile(name + '.md', buildMarkdown(threads), 'text/markdown;charset=utf-8');
     }
-    if (ok) toast((format === 'json' ? '🧾 JSON' : '📄 마크다운') + '으로 내보냈어요 · ' + countItems(threads) + '건');
+    var label = format === 'json' ? '🧾 JSON' : (format === 'txt' ? '📝 텍스트' : '📄 마크다운');
+    if (ok) toast(label + '으로 내보냈어요 · ' + countItems(threads) + '건');
     else toast('내보내지 못했어요. 브라우저 다운로드를 확인해 주세요.');
   }
 
@@ -3732,6 +4056,20 @@
     notion.title = '이 대화의 질문·답변을 요약해 노션 저장 큐에 등록합니다(5분 안에 피클이 저장)';
     notion.addEventListener('click', function () { openNotion(thread); });
     foot.appendChild(notion);
+
+    var pdf = node('button', 'foot-btn pdf', '📄 PDF 저장');
+    pdf.type = 'button';
+    pdf.title = '이 대화를 인쇄용 PDF 화면으로 열어 PDF로 저장합니다(한글 폰트·표·도식·이미지 포함)';
+    pdf.setAttribute('aria-label', '이 대화를 PDF로 저장');
+    pdf.addEventListener('click', function () { openThreadPdf(thread); });
+    foot.appendChild(pdf);
+
+    var doc = node('button', 'foot-btn doc', '📝 문서(.md)');
+    doc.type = 'button';
+    doc.title = '이 대화를 마크다운(.md) 문서로 저장합니다';
+    doc.setAttribute('aria-label', '이 대화를 문서(.md)로 저장');
+    doc.addEventListener('click', function () { downloadThreadMarkdown(thread); });
+    foot.appendChild(doc);
     return foot;
   }
 
@@ -4268,7 +4606,7 @@
     });
   }
 
-  /** 턴 알약 5개와 직접 입력칸을 현재 회의 턴 수에 맞춘다. */
+  /** 턴 알약과 직접 입력칸을 현재 회의 턴 수에 맞춘다. */
   function paintTurns() {
     if (!el.turns) return;
     var active = String(state.meetingTurns);
@@ -4277,7 +4615,11 @@
     });
     var custom = el.turns.querySelector('.turns-input');
     if (custom && document.activeElement !== custom) {
-      custom.value = TURN_CHOICES.indexOf(state.meetingTurns) > -1 ? '' : String(state.meetingTurns);
+      var show = TURN_CHOICES.indexOf(state.meetingTurns) > -1 ? '' : String(state.meetingTurns);
+      if (custom.value !== show) {
+        custom._autoValue = show;  // 앱이 채운 값 — 사용자가 지운 것과 구분한다
+        custom.value = show;
+      }
     }
   }
 
@@ -4403,8 +4745,18 @@
     ['input', 'change'].forEach(function (type) {
       el.turns.addEventListener(type, function (event) {
         if (!event.target.classList || !event.target.classList.contains('turns-input')) return;
+        if (type === 'input') event.target._autoValue = null;  // 사용자가 직접 고친 값
+        // change 는 blur 뒤에 따라오는데, blur 가 이미 값을 확정하고 입력칸을 비워 두었을 수 있다
+        // — 빈 값으로 다시 덮어쓰지 않는다(예전: 200 확정 직후 change 가 와서 4턴으로 되돌림)
+        if (type === 'change' && !String(event.target.value || '').trim()) return;
         applyCustomTurns(type === 'change');
       });
+    });
+    el.turns.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter') return;
+      if (!event.target.classList || !event.target.classList.contains('turns-input')) return;
+      event.preventDefault();
+      applyCustomTurns(true);
     });
     el.turns.addEventListener('blur', function (event) {
       if (event.target.classList && event.target.classList.contains('turns-input')) {
@@ -4413,22 +4765,51 @@
     }, true);
   }
 
-  /** 직접 입력칸 값을 반영한다. commit=false면 범위 안의 값만 바로 적용한다. */
+  /** 직접 입력칸 값을 반영한다. commit=false면 범위 안의 값만 바로 적용하고,
+   *  타자를 칠 때마다 입력칸을 다시 쓰지 않는다(200을 치는 중 20에서 끊겨 20턴이 되던 버그). */
   function applyCustomTurns(commit) {
     var custom = el.turns && el.turns.querySelector('.turns-input');
     if (!custom) return;
     var raw = String(custom.value || '').trim();
     if (!raw) {
-      if (commit) { writeTurns(4); paintTurns(); updateCompose(); }
+      // 앱이 비워 둔 입력칸(확정 직후 paintTurns)은 다시 커밋하지 않는다(4턴으로 덮어쓰기 방지)
+      if (commit && custom._autoValue !== '') { writeTurns(4); paintTurns(); updateCompose(); }
       return;
     }
     var parsed = parseInt(raw, 10);
-    if (isFinite(parsed) && parsed >= TURN_MIN && parsed <= TURN_MAX) {
-      writeTurns(parsed);
-      updateCompose();
+    if (!isFinite(parsed)) {
+      if (commit) { writeTurns(4); paintTurns(); updateCompose(); }
       return;
     }
-    if (commit) { writeTurns(parsed); paintTurns(); updateCompose(); }
+    if (commit) {
+      // 확정할 때: 0 이하면 기본 4턴, 범위 밖은 2~500으로 맞춘다(예: 999 → 500)
+      var safe = parsed <= 0 ? 4 : clampTurns(parsed);
+      writeTurns(safe);
+      paintTurns();
+      updateCompose();
+      if (safe !== parsed) {
+        // 입력칸에도 실제로 적용된 숫자를 보여 준다(예: 999 → 500). 입력칸을 비우지는 않는다
+        // — 바로 뒤에 오는 blur/change 가 빈 값을 기본 4턴으로 되돌리지 않게.
+        custom.value = String(safe);
+        toast('턴 수는 ' + TURN_MIN + '~' + TURN_MAX + ' 사이로 맞췄어요 · ' + safe + '턴');
+      }
+      return;
+    }
+    if (parsed >= TURN_MIN && parsed <= TURN_MAX) {
+      writeTurns(parsed);
+      updateCompose();
+    }
+  }
+
+  /** 보내기 직전에 직접 입력칸에 남은 숫자를 한 번 더 확정한다(입력 후 바로 전송·엔터를 눌러도). */
+  function finalizeTurnsInput() {
+    var custom = el.turns && el.turns.querySelector('.turns-input');
+    if (!custom) return;
+    var raw = String(custom.value || '').trim();
+    if (!raw) return;
+    var parsed = parseInt(raw, 10);
+    if (!isFinite(parsed) || parsed <= 0) { writeTurns(4); return; }
+    writeTurns(clampTurns(parsed));
   }
 
   // ------------------------------------------------------- 이미지 첨부
@@ -4583,6 +4964,9 @@
     if (!message && !attachment) { toast('보낼 내용을 적어 주세요.'); return; }
     if (!message) message = IMAGE_DEFAULT_TEXT;  // 이미지만 보내도 기본 문구로 전달
     if (state.sending) return;
+
+    // 회의면 직접 입력칸에 적어 둔 턴 수를 먼저 확정한다(200 입력 직후 바로 보내도 200 그대로)
+    if (state.mode === 'meeting') finalizeTurnsInput();
 
     var request = buildRequest(message, Boolean(attachment));
     if (request.error) { toast(request.error); return; }
