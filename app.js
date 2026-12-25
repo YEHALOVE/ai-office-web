@@ -44,11 +44,11 @@
     text: '텍스트', table: '표', code: '코드', prompt: '프롬프트', svg: '도해', image: '이미지',
     document: '문서', pdf: 'PDF'
   };
-  // 화면 칩 순서 — 내 AI 2명 → 유료 키 AI(Groq 키 공유 Qwen 포함) → 무료 '모두의 AI' 2사
-  var AI_TARGETS = ['pickle', 'muse', 'gemini', 'groq', 'zai', 'qwen', 'adot', 'eeum'];
+  // 화면 칩 순서 — 내 AI 2명 → 유료 키 AI(Groq 키 공유 Qwen · Token Harbor 무료 DeepSeek 포함) → 무료 '모두의 AI' 2사
+  var AI_TARGETS = ['pickle', 'muse', 'gemini', 'groq', 'zai', 'qwen', 'token_harbor', 'adot', 'eeum'];
   var AI_TARGET_NAMES = {
     pickle: '피클', muse: '뮤즈', gemini: '제미나이', groq: 'Groq', zai: 'Z.ai', qwen: 'Qwen',
-    adot: '에이닷올', eeum: '이음큐브'
+    token_harbor: 'DeepSeek', adot: '에이닷올', eeum: '이음큐브'
   };
   // 무료 '모두의 AI' 2사 — 키 없이 익명 세션으로 도는 멤버
   var MODU_TARGETS = ['adot', 'eeum'];
@@ -71,24 +71,24 @@
   // 답변에서 '🏆 1등 안'을 찾아 그 AI 카드를 돋보이게 한다
   var WINNER_RE = /🏆\s*1등\s*안\s*[:：\-]?\s*([^\n]{1,40})/;
   // 자동 회의는 켜져 있는 AI 멤버 수만큼 늘어난다 — 서버에 키가 없는 AI는 빠진다.
-  // (모두 켜지면 8자: 제미나이 · Groq · Z.ai · Qwen · 메타 뮤즈 · 피클 · 에이닷올 · 이음큐브)
+  // (모두 켜지면 9자: 제미나이 · Groq · Z.ai · Qwen · DeepSeek · 메타 뮤즈 · 피클 · 에이닷올 · 이음큐브)
   // 발화자 이름·말풍선 색 구분
   var SPEAKERS = {
     pickle: '피클 AI', gemini: '제미나이', groq: 'Groq', zai: 'Z.ai', qwen: 'Qwen',
-    adot: '에이닷올', eeum: '이음큐브'
+    token_harbor: 'DeepSeek', adot: '에이닷올', eeum: '이음큐브'
   };
   var AGENTS = {
     pickle: 'pickle', gemini: 'gemini', groq: 'groq', zai: 'zai', qwen: 'qwen',
-    adot: 'adot', eeum: 'eeum'
+    token_harbor: 'token_harbor', adot: 'adot', eeum: 'eeum'
   };
   // 칩에 붙는 작은 이름표(브랜드)
   var AI_BRANDS = {
     pickle: '내 AI', muse: '메타', gemini: 'Google', groq: '무료·초고속', zai: 'GLM', qwen: 'Alibaba',
-    adot: 'SKT', eeum: 'KT·다음'
+    token_harbor: 'Token Harbor', adot: 'SKT', eeum: 'KT·다음'
   };
   var AI_EMOJI = {
     pickle: '🥒', muse: '🎭', gemini: '✨', groq: '⚡', zai: '🧠', qwen: '🧩',
-    adot: '📞', eeum: '🔎'
+    token_harbor: '🐋', adot: '📞', eeum: '🔎'
   };
   // 자동 동기화 간격 — 3초마다 가볍게 /api/muse-chat/feed 만 받아 거의 실시간으로 맞춘다.
   // (health 는 처음 한 번 + 수동 새로고침 때만)
@@ -120,7 +120,7 @@
     // 질문에서 고른 AI(1개면 단독, 2개 이상이면 한 번에)
     askTargets: ['pickle'],
     // ⚔️ 각자 비교에서 고른 AI
-    compareTargets: ['gemini', 'groq', 'zai', 'qwen', 'adot', 'eeum', 'muse', 'pickle'],
+    compareTargets: ['gemini', 'groq', 'zai', 'qwen', 'token_harbor', 'adot', 'eeum', 'muse', 'pickle'],
     meetingTurns: 4,
     // 💬 토론만 / ⚡ 실행까지
     meetingMode: 'discuss',
@@ -172,6 +172,8 @@
     groqOn: null,
     // true=Qwen 포함(Groq 키 공유), false=GROQ_API_KEY 없음, null=아직 모름(포함으로 본다)
     qwenOn: null,
+    // true=DeepSeek 포함(Token Harbor 키 있음), false=TOKEN_HARBOR_API_KEY 없음, null=아직 모름(준비 전 칩)
+    tokenHarborOn: null,
     // true=제미나이 포함, false=GEMINI_API_KEY 없음, null=아직 모름
     geminiOn: null,
     // true=Z.ai 포함, false=서버에 ZAI_API_KEY 없음, null=아직 모름(포함으로 본다)
@@ -262,6 +264,11 @@
     return state.qwenOn !== false;
   }
 
+  /** 지금 DeepSeek(Token Harbor)이 들어오는지 (서버에 키가 있다고 알려 줄 때만) */
+  function tokenHarborOn() {
+    return state.tokenHarborOn === true;
+  }
+
   /** 지금 회의에 Z.ai가 들어오는지 (모르면 들어오는 것으로 본다) */
   function zaiOn() {
     return state.zaiOn !== false;
@@ -272,15 +279,17 @@
     if (name === 'adot') return state.adotOn !== false;
     if (name === 'eeum') return state.eeumOn !== false;
     if (name === 'qwen') return qwenOn();
+    if (name === 'token_harbor') return tokenHarborOn();
     return true;
   }
 
-  /** 회의 참가자 이름을 서버와 같은 순서로 만든다(제미나이 · Groq · Z.ai · Qwen · 무료 2사 · 뮤즈 · 피클) */
+  /** 회의 참가자 이름을 서버와 같은 순서로 만든다(제미나이 · Groq · Z.ai · Qwen · DeepSeek · 무료 2사 · 뮤즈 · 피클) */
   function meetingMembersList() {
     var members = ['제미나이'];
     if (groqOn()) members.push('Groq');
     if (zaiOn()) members.push('Z.ai');
     if (qwenOn()) members.push('Qwen');
+    if (tokenHarborOn()) members.push(AI_TARGET_NAMES.token_harbor);
     MODU_TARGETS.forEach(function (name) {
       if (memberOn(name)) members.push(AI_TARGET_NAMES[name]);
     });
@@ -293,12 +302,13 @@
     return members.length + '자 토론 (' + members.join(' · ') + ')';
   }
 
-  /** 1턴을 맡는 AI 이름 (서버도 Groq → Qwen → 제미나이 → Z.ai → 에이닷올 → 이음큐브 순) */
+  /** 1턴을 맡는 AI 이름 (서버도 Groq → Qwen → 제미나이 → Z.ai → DeepSeek → 에이닷올 → 이음큐브 순) */
   function firstSpeakerName() {
     if (groqOn()) return 'Groq';
     if (qwenOn()) return 'Qwen';
     if (state.geminiOn !== false) return '제미나이';
     if (zaiOn()) return 'Z.ai';
+    if (tokenHarborOn()) return 'DeepSeek';
     if (memberOn('adot')) return '에이닷올';
     if (memberOn('eeum')) return '이음큐브';
     return '메타 뮤즈';
@@ -1511,7 +1521,7 @@
     restartPolling();
   }
 
-  /** /api/health로 키가 필요한 AI(제미나이·Groq·Z.ai)와 무료 2사의 준비 상태를 맞춘다. */
+  /** /api/health로 키가 필요한 AI(제미나이·Groq·Qwen·DeepSeek·Z.ai)와 무료 2사의 준비 상태를 맞춘다. */
   function loadHealth() {
     if (!RELAY_URL) return Promise.resolve(false);
     return fetch(RELAY_URL + '/api/health')
@@ -1521,6 +1531,7 @@
         state.groqOn = Boolean(data.groq_configured);
         state.qwenOn = typeof data.qwen_configured === 'boolean'
           ? data.qwen_configured : Boolean(data.groq_configured);
+        state.tokenHarborOn = Boolean(data.token_harbor_configured);
         state.zaiOn = Boolean(data.zai_configured);
         state.geminiOn = Boolean(data.gemini_configured);
         // 에이닷올·이음큐브는 무로그인 익명 세션이라 늘 켜진다.
@@ -1536,11 +1547,11 @@
   /** 키가 없어 지금 답할 수 없는 AI는 고른 목록에서 조용히 뺀다. */
   function dropUnavailableTargets() {
     var ask = state.askTargets.filter(function (name) {
-      return MODU_TARGETS.indexOf(name) < 0 || memberOn(name);
+      return (MODU_TARGETS.indexOf(name) < 0 && name !== 'token_harbor') || memberOn(name);
     });
     if (ask.length) state.askTargets = ask;
     var many = state.compareTargets.filter(function (name) {
-      return MODU_TARGETS.indexOf(name) < 0 || memberOn(name);
+      return (MODU_TARGETS.indexOf(name) < 0 && name !== 'token_harbor') || memberOn(name);
     });
     if (many.length >= 2) state.compareTargets = many;
   }
@@ -1665,7 +1676,7 @@
 
   // ------------------------------------------- 🔔 새 답변 알림(진동·소리·탭 제목)
   function baseTitle() {
-    return 'AI 비서실 · 피클 · 메타 뮤즈 · 제미나이 · Groq · Qwen · Z.ai';
+    return 'AI 비서실 · 피클 · 메타 뮤즈 · 제미나이 · Groq · Qwen · DeepSeek · Z.ai';
   }
 
   function readNotifyMute() {
@@ -2857,7 +2868,7 @@
   function aiTargetOf(source) {
     var map = {
       pickle: 'pickle', gemini: 'gemini', groq: 'groq', zai: 'zai', qwen: 'qwen',
-      adot: 'adot', eeum: 'eeum'
+      token_harbor: 'token_harbor', adot: 'adot', eeum: 'eeum'
     };
     return map[source] || 'muse';
   }
@@ -2938,6 +2949,7 @@
     if (/제미나이|gemini/i.test(text)) return 'gemini';
     if (/groq/i.test(text)) return 'groq';
     if (/qwen|큐웬|알리바바|통이/i.test(text)) return 'qwen';
+    if (/deepseek|딥시크|token\s*harbor|토큰\s*하버/i.test(text)) return 'token_harbor';
     if (/z\.?ai|지피|glm/i.test(text)) return 'zai';
     if (/에이닷|adot|a\.ll|skt/i.test(text)) return 'adot';
     if (/이음큐브|eeum|kt|다음/i.test(text)) return 'eeum';
@@ -4651,8 +4663,10 @@
   /** AI 칩 하나를 켜고 끔(질문은 1개 이상, 각자 비교는 2개 이상을 지킨다). */
   function toggleAiTarget(name) {
     if (AI_TARGETS.indexOf(name) < 0) return;
-    if (!memberOn(name) && MODU_TARGETS.indexOf(name) > -1) {
-      toast(AI_TARGET_NAMES[name] + '는 지금 꺼져 있어요 · relay 환경변수에서 켜면 바로 참여해요');
+    if (!memberOn(name) && (MODU_TARGETS.indexOf(name) > -1 || name === 'token_harbor')) {
+      toast(AI_TARGET_NAMES[name] + (name === 'token_harbor'
+        ? '는 준비 전이에요 · relay에 TOKEN_HARBOR_API_KEY를 넣으면 바로 참여해요'
+        : '는 지금 꺼져 있어요 · relay 환경변수에서 켜면 바로 참여해요'));
     }
     var list = currentPick().slice();
     var at = list.indexOf(name);
@@ -4937,6 +4951,7 @@
       body.include_groq = true;
       body.include_zai = true;
       body.include_qwen = memberOn('qwen');
+      body.include_token_harbor = memberOn('token_harbor');
       // 무료 '모두의 AI' 2사 — 서버가 health 로 알려 준 준비 상태대로 보낸다
       body.include_adot = memberOn('adot');
       body.include_eeum = memberOn('eeum');
