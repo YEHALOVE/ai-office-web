@@ -91,8 +91,10 @@
     token_harbor: '🐋', adot: '📞', eeum: '🔎'
   };
   // 자동 동기화 간격 — 3초마다 가볍게 /api/muse-chat/feed 만 받아 거의 실시간으로 맞춘다.
-  // (health 는 처음 한 번 + 수동 새로고침 때만)
+  // (health 는 처음 한 번 + 실패 시 자동 재시도 + 수동 새로고침 때만)
   var POLL_MS = 3000;
+  // /api/health 가 실패하면 이 간격으로 최대 3번까지 다시 시도한다(콜드 스타트 대비)
+  var HEALTH_RETRY_MS = [4000, 8000, 15000];
   // 화면 밖(탭 숨김)에는 천천히 — 피클 답변이 와도 알림은 받을 수 있게
   var HIDDEN_POLL_MS = 15000;
   // 첨부 이미지: 긴 변 1024px · JPEG 0.78 로 줄여 보낸다(서버 상한 1,500,000자).
@@ -172,8 +174,10 @@
     groqOn: null,
     // true=Qwen 포함(Groq 키 공유), false=GROQ_API_KEY 없음, null=아직 모름(포함으로 본다)
     qwenOn: null,
-    // true=DeepSeek 포함(Token Harbor 키 있음), false=TOKEN_HARBOR_API_KEY 없음, null=아직 모름(준비 전 칩)
+    // true=DeepSeek 포함(Token Harbor 키 있음), false=TOKEN_HARBOR_API_KEY 없음, null=아직 모름(포함으로 본다)
     tokenHarborOn: null,
+    // /api/health 를 한 번이라도 성공적으로 읽었는지(못 읽었으면 피드 동기화 성공 때 다시 부른다)
+    healthLoaded: false,
     // true=제미나이 포함, false=GEMINI_API_KEY 없음, null=아직 모름
     geminiOn: null,
     // true=Z.ai 포함, false=서버에 ZAI_API_KEY 없음, null=아직 모름(포함으로 본다)
@@ -264,9 +268,9 @@
     return state.qwenOn !== false;
   }
 
-  /** 지금 DeepSeek(Token Harbor)이 들어오는지 (서버에 키가 있다고 알려 줄 때만) */
+  /** 지금 DeepSeek(Token Harbor)이 들어오는지 (서버가 키 없음이라고 명시할 때만 빠지고, 모르면 들어오는 것으로 본다) */
   function tokenHarborOn() {
-    return state.tokenHarborOn === true;
+    return state.tokenHarborOn !== false;
   }
 
   /** 지금 회의에 Z.ai가 들어오는지 (모르면 들어오는 것으로 본다) */
@@ -1521,13 +1525,49 @@
     restartPolling();
   }
 
+  // /api/health 재시도 상태 — 진행 중 요청 · 예약된 타이머 · 남은 재시도 횟수
+  var healthInFlight = null;
+  var healthRetryTimer = null;
+  var healthRetryIndex = 0;
+  // 피드 동기화 성공으로 재시도를 한 번 살려 본 적이 있는지(영구 오류일 때 무한 반복 방지)
+  var healthSyncRevived = false;
+
+  function clearHealthRetry() {
+    if (healthRetryTimer) { clearTimeout(healthRetryTimer); healthRetryTimer = null; }
+  }
+
+  /** health 실패 후 4초 → 8초 → 15초 간격으로 최대 3번 자동 재시도한다(이미 성공했으면 안 한다). */
+  function scheduleHealthRetry() {
+    if (state.healthLoaded || healthRetryTimer) return;
+    if (healthRetryIndex >= HEALTH_RETRY_MS.length) return;
+    var wait = HEALTH_RETRY_MS[healthRetryIndex];
+    healthRetryIndex += 1;
+    healthRetryTimer = setTimeout(function () {
+      healthRetryTimer = null;
+      loadHealth(true);
+    }, wait);
+  }
+
   /** /api/health로 키가 필요한 AI(제미나이·Groq·Qwen·DeepSeek·Z.ai)와 무료 2사의 준비 상태를 맞춘다. */
-  function loadHealth() {
+  function loadHealth(isRetry) {
     if (!RELAY_URL) return Promise.resolve(false);
-    return fetch(RELAY_URL + '/api/health')
-      .then(function (res) { return res.json(); })
+    if (healthInFlight) return healthInFlight;
+    if (isRetry !== true) {
+      // 새로 부르는 경우(처음·수동 새로고침) — 예약된 재시도를 지우고 횟수를 되돌린다
+      clearHealthRetry();
+      healthRetryIndex = 0;
+      healthSyncRevived = false;
+    }
+    healthInFlight = fetch(RELAY_URL + '/api/health')
+      .then(function (res) {
+        if (!res.ok) throw new Error('health HTTP ' + res.status);
+        return res.json();
+      })
       .then(function (data) {
-        if (!data || typeof data !== 'object') return false;
+        if (!data || typeof data !== 'object') throw new Error('health 응답이 비어 있음');
+        state.healthLoaded = true;
+        clearHealthRetry();
+        healthRetryIndex = 0;
         state.groqOn = Boolean(data.groq_configured);
         state.qwenOn = typeof data.qwen_configured === 'boolean'
           ? data.qwen_configured : Boolean(data.groq_configured);
@@ -1541,7 +1581,16 @@
         updateCompose();
         return true;
       })
-      .catch(function () { return false; /* 상태를 못 읽으면 지금 안내를 그대로 둔다 */ });
+      .catch(function () {
+        /* 상태를 못 읽으면 지금 안내를 그대로 두고, 아직 성공 못 했으면 자동 재시도 */
+        scheduleHealthRetry();
+        return false;
+      })
+      .then(function (ok) {
+        healthInFlight = null;
+        return ok;
+      });
+    return healthInFlight;
   }
 
   /** 키가 없어 지금 답할 수 없는 AI는 고른 목록에서 조용히 뺀다. */
@@ -1641,6 +1690,12 @@
           render();
         }
         markSynced();
+        // 콜드 스타트로 health 를 못 읽었으면, 피드가 성공한 지금 한 번 더 살려 본다
+        if (!state.healthLoaded && !healthInFlight && !healthRetryTimer && !healthSyncRevived) {
+          healthSyncRevived = true;
+          healthRetryIndex = 0;
+          loadHealth(true);
+        }
         loadBubbleImages();
         // 대화가 이미 있으면 처음 한 번은 입력창을 접어 준다(전에는 펼쳐진 채로 열렸다)
         if (!state.autoCollapsed && state.composerPref === null && state.items.length) {

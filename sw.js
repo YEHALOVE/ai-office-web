@@ -9,8 +9,8 @@
  * 3) 오프라인일 때만 캐시로 응답하고, 그래도 없으면 안내 문구를 돌려준다.
  */
 const CACHE_PREFIX = 'ai-office-shell-';
-// 2026-12-26: DeepSeek(Token Harbor 무료) 멤버 추가 — 9인 체제·새 캐시
-const CACHE = CACHE_PREFIX + 'v6';
+// 2026-12-27: DeepSeek(Token Harbor) '키 등록 전' 표시 버그 수정·health 자동 재시도 — 새 캐시
+const CACHE = CACHE_PREFIX + 'v7';
 
 /* 설치 시 미리 받아 둘 앱 껍데기 (모두 이 저장소 안의 상대 경로) */
 const SHELL = [
